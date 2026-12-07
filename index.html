@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DokanMate — Smart Local Shop Assistant</title>
+
+  <!-- PWA Manifest & Theme -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+
+  <!-- Offline-Cached Scanner & QR Libraries -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --whatsapp: #16a34a;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 84px; }
+    header {
+      background: var(--primary); color: white; padding: 14px 16px;
+      display: flex; justify-content: space-between; align-items: center;
+      position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    select, input, button {
+      font-size: 1rem; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1;
+    }
+    header select { background: white; color: var(--text); padding: 6px 10px; font-weight: 600; }
+    .tabs {
+      display: flex; background: white; border-bottom: 1px solid #e2e8f0;
+      position: sticky; top: 54px; z-index: 9;
+    }
+    .tab {
+      flex: 1; text-align: center; padding: 12px 6px; font-weight: 600;
+      cursor: pointer; border-bottom: 3px solid transparent; color: var(--muted);
+    }
+    .tab.active { color: var(--primary); border-bottom-color: var(--primary); background: #f0fdfa; }
+    .container { max-width: 600px; margin: 0 auto; padding: 14px; }
+    .card {
+      background: var(--card); border-radius: 12px; padding: 14px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 14px;
+    }
+    #reader { width: 100%; border-radius: 10px; overflow: hidden; background: #000; }
+    .btn {
+      background: var(--primary); color: white; border: none; font-weight: 600;
+      cursor: pointer; width: 100%; margin-top: 8px;
+    }
+    .btn:active { background: var(--primary-dark); }
+    .btn-secondary { background: #334155; }
+    .btn-danger { background: var(--danger); }
+    .btn-wa { background: var(--whatsapp); }
+    .btn-sm { width: auto; padding: 8px 12px; font-size: 0.9rem; margin-top: 0; white-space: nowrap; }
+    .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+    .row > * { flex: 1; }
+    .row > .btn-sm { flex: 0 0 auto; }
+    .item-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid #f1f5f9;
+    }
+    .item-row:last-child { border-bottom: none; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.75rem; font-weight: 700;
+    }
+    .badge-exp { background: #fee2e2; color: var(--danger); }
+    .badge-warn { background: #fef3c7; color: var(--warning); }
+    .badge-ok { background: #dcfce7; color: #15803d; }
+    .total-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; background: white;
+      border-top: 1px solid #cbd5e1; padding: 12px 16px;
+      display: flex; justify-content: space-between; align-items: center;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.08); z-index: 10;
+    }
+    .hidden { display: none !important; }
+    #qrcode { display: flex; justify-content: center; margin: 16px 0; }
+    .alert-banner {
+      background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;
+      padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 0.9rem;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1 id="appTitle">DokanMate</h1>
+  <select id="langSelect" onchange="setLanguage(this.value)">
+    <option value="en">English</option>
+    <option value="bn">বাংলা (Bengali)</option>
+    <option value="hi">हिन्दी (Hindi)</option>
+  </select>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('bill')" id="tabBill">Billing & Scan</div>
+  <div class="tab" onclick="switchTab('stock')" id="tabStock">Stock & Expiry</div>
+  <div class="tab" onclick="switchTab('settings')" id="tabSettings">Shop Setup</div>
+</div>
+
+<div class="container">
+  <!-- Expiry Alert Banner -->
+  <div id="expiryAlert" class="alert-banner hidden"></div>
+
+  <!-- Shared Camera & Manual Barcode Scanner -->
+  <div class="card" id="scannerCard">
+    <div id="reader"></div>
+    <div class="row">
+      <button class="btn" id="btnToggleCam" onclick="toggleScanner()" style="margin-top:0;">Start Camera</button>
+    </div>
+    <div class="row">
+      <input type="text" id="manualBarcode" placeholder="Or type barcode..." />
+      <button class="btn btn-secondary btn-sm" onclick="handleManualEntry()">OK</button>
+    </div>
+  </div>
+
+  <!-- TAB 1: BILLING, UPI QR & WHATSAPP RECEIPT -->
+  <div id="view-bill">
+    <div class="card">
+      <h3 style="margin-top:0;" id="lblCurrentBill">Current Bill</h3>
+      <div id="billList">
+        <p style="color:var(--muted);" id="lblEmptyBill">Scan an item to start billing.</p>
+      </div>
+
+      <div class="row" style="margin-top:12px;">
+        <button class="btn btn-danger" onclick="clearBill()" id="btnClearBill">Clear</button>
+        <button class="btn" onclick="generateUpiQR()" id="btnPayUpi">Show UPI QR</button>
+      </div>
+
+      <!-- Customer WhatsApp Receipt Row -->
+      <div class="row" style="margin-top:10px;">
+        <input type="tel" id="custPhone" placeholder="Customer WhatsApp (optional)" />
+        <button class="btn btn-wa btn-sm" onclick="sendBillOnWhatsApp()" id="btnSendWa">Send WhatsApp</button>
+      </div>
+    </div>
+
+    <!-- Dynamic UPI QR Card -->
+    <div class="card hidden" id="upiCard" style="text-align:center;">
+      <h3 id="lblScanToPay">Scan with any UPI App</h3>
+      <div style="font-size:1.5rem; font-weight:800; color:var(--primary);" id="qrAmountText">₹0</div>
+      <div id="qrcode"></div>
+      <p style="font-size:0.85rem; color:var(--muted);" id="qrUpiNote"></p>
+      <button class="btn" onclick="completeSale()" id="btnCompleteSale">Payment Received (Deduct Stock)</button>
+    </div>
+  </div>
+
+  <!-- TAB 2: INVENTORY & EXPIRY -->
+  <div id="view-stock" class="hidden">
+    <div class="card">
+      <h3 style="margin-top:0;" id="lblAddProduct">Add / Update Item</h3>
+      <input type="text" id="prodBarcode" placeholder="Barcode" style="width:100%; margin-bottom:8px;" />
+      <input type="text" id="prodName" placeholder="Product Name (e.g., Biscuit 100g)" style="width:100%; margin-bottom:8px;" />
+      <div class="row">
+        <input type="number" id="prodPrice" placeholder="Price (₹)" />
+        <input type="number" id="prodQty" placeholder="Stock Qty" />
+      </div>
+      <div style="margin-top:8px;">
+        <label style="font-size:0.85rem; color:var(--muted);" id="lblExpiryDate">Expiry Date:</label>
+        <input type="date" id="prodExpiry" style="width:100%; margin-top:4px;" />
+      </div>
+      <button class="btn" onclick="saveProduct()" id="btnSaveItem">Save Item</button>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;" id="lblSavedStock">Saved Inventory</h3>
+      <div id="stockList"></div>
+    </div>
+  </div>
+
+  <!-- TAB 3: SHOP SETTINGS & DATA BACKUP/RESTORE -->
+  <div id="view-settings" class="hidden">
+    <div class="card">
+      <h3 style="margin-top:0;" id="lblShopDetails">Shop UPI Settings</h3>
+      <input type="text" id="shopName" placeholder="Shop Name" style="width:100%; margin-bottom:8px;" />
+      <input type="text" id="shopUpi" placeholder="UPI ID (e.g., shopname@okaxis)" style="width:100%; margin-bottom:8px;" />
+      <button class="btn" onclick="saveSettings()" id="btnSaveSettings">Save Settings</button>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;" id="lblBackup">Offline Data Backup & Starter Catalog</h3>
+      <p style="font-size:0.85rem; color:var(--muted);" id="lblBackupNote">
+        Export your shop data or import a pre-seeded starter catalog (.json).
+      </p>
+      <button class="btn btn-secondary" onclick="exportData()" id="btnExport">Download Backup (.json)</button>
+      <button class="btn" onclick="document.getElementById('importFile').click()" id="btnImport">Import / Restore (.json)</button>
+      <input type="file" id="importFile" accept=".json,application/json" class="hidden" onchange="importData(event)" />
+    </div>
+  </div>
+</div>
+
+<!-- Fixed Bottom Total Bar -->
+<div class="total-bar" id="totalBar">
+  <div>
+    <span style="color:var(--muted); font-size:0.85rem;" id="lblTotal">Total:</span>
+    <strong style="font-size:1.35rem; margin-left:6px;" id="billTotal">₹0</strong>
+  </div>
+  <div style="display:flex; gap:8px;">
+    <button class="btn btn-wa btn-sm" onclick="sendBillOnWhatsApp()" id="btnQuickWa">WhatsApp</button>
+    <button class="btn btn-sm" onclick="generateUpiQR()" id="btnQuickPay">UPI QR</button>
+  </div>
+</div>
+
+<script>
+  // --- 1. LOCALIZATION & VOICE FEEDBACK ---
+  const i18n = {
+    en: {
+      tabBill: "Billing & Scan",
+      tabStock: "Stock & Expiry",
+      tabSettings: "Shop Setup",
+      btnStart: "Start Camera",
+      btnStop: "Stop Camera",
+      manualPlaceholder: "Or type barcode...",
+      custPhonePlaceholder: "Customer WhatsApp (optional)",
+      lblCurrentBill: "Current Bill",
+      lblEmptyBill: "Scan an item to start billing.",
+      btnClearBill: "Clear",
+      btnPayUpi: "Show UPI QR",
+      btnSendWa: "Send WhatsApp",
+      lblScanToPay: "Scan with any UPI App",
+      btnCompleteSale: "Payment Received (Deduct Stock)",
+      lblAddProduct: "Add / Update Item",
+      lblExpiryDate: "Expiry Date:",
+      btnSaveItem: "Save Item",
+      lblSavedStock: "Saved Inventory",
+      lblTotal: "Total:",
+      voiceAdded: (name, price) => `${name}, rupees ${price} added`,
+      voiceNotFound: "New item. Please add price in Stock tab.",
+      voiceSaved: "Item saved",
+      voiceExpiryWarn: (count) => `Warning: ${count} items expiring within 7 days.`
+    },
+    bn: {
+      tabBill: "বিল ও স্ক্যান",
+      tabStock: "স্টক ও মেয়াদ",
+      tabSettings: "দোকান সেটিংস",
+      btnStart: "ক্যামেরা চালু করুন",
+      btnStop: "ক্যামেরা বন্ধ করুন",
+      manualPlaceholder: "অথবা বারকোড লিখুন...",
+      custPhonePlaceholder: "ক্রেতার WhatsApp নম্বর (ঐচ্ছিক)",
+      lblCurrentBill: "বর্তমান বিল",
+      lblEmptyBill: "বিল করতে পণ্য স্ক্যান করুন।",
+      btnClearBill: "মুছুন",
+      btnPayUpi: "UPI QR দেখান",
+      btnSendWa: "WhatsApp বিল",
+      lblScanToPay: "যেকোনো UPI অ্যাপ দিয়ে স্ক্যান করুন",
+      btnCompleteSale: "পেমেন্ট সম্পন্ন (স্টক বাদ দিন)",
+      lblAddProduct: "নতুন পণ্য যোগ / আপডেট",
+      lblExpiryDate: "মেয়াদ শেষের তারিখ (Expiry):",
+      btnSaveItem: "সেভ করুন",
+      lblSavedStock: "দোকানের স্টক",
+      lblTotal: "মোট:",
+      voiceAdded: (name, price) => `${name}, ${price} টাকা যোগ করা হয়েছে`,
+      voiceNotFound: "নতুন পণ্য। স্টক ট্যাবে দাম যোগ করুন।",
+      voiceSaved: "পণ্য সেভ হয়েছে",
+      voiceExpiryWarn: (count) => `সতর্কতা: ${count}টি পণ্যের মেয়াদ ৭ দিনের মধ্যে শেষ হবে।`
+    },
+    hi: {
+      tabBill: "बिल और स्कैन",
+      tabStock: "स्टॉक और एक्सपायरी",
+      tabSettings: "दुकान सेटिंग्स",
+      btnStart: "कैमरा चालू करें",
+      btnStop: "कैमरा बंद करें",
+      manualPlaceholder: "या बारकोड टाइप करें...",
+      custPhonePlaceholder: "ग्राहक का WhatsApp नंबर (वैकल्पिक)",
+      lblCurrentBill: "वर्तमान बिल",
+      lblEmptyBill: "बिल बनाने के लिए आइटम स्कैन करें।",
+      btnClearBill: "साफ़ करें",
+      btnPayUpi: "UPI QR दिखाएं",
+      btnSendWa: "WhatsApp बिल",
+      lblScanToPay: "किसी भी UPI ऐप से स्कैन करें",
+      btnCompleteSale: "पेमेंट मिल गया (स्टॉक घटाएं)",
+      lblAddProduct: "नया आइटम जोड़ें / बदलें",
+      lblExpiryDate: "एक्सपायरी तारीख:",
+      btnSaveItem: "सेव करें",
+      lblSavedStock: "दुकान का स्टॉक",
+      lblTotal: "कुल:",
+      voiceAdded: (name, price) => `${name}, ${price} रुपये जोड़े गए`,
+      voiceNotFound: "नया आइटम। स्टॉक टैब में कीमत जोड़ें।",
+      voiceSaved: "आइटम सेव हो गया",
+      voiceExpiryWarn: (count) => `चेतावनी: ${count} आइटम 7 दिनों में एक्सपायर होने वाले हैं।`
+    }
+  };
+
+  let currentLang = localStorage.getItem("dm_lang") || "en";
+  let currentTab = "bill";
+  let inventory = JSON.parse(localStorage.getItem("dm_inventory") || "{}");
+  let settings = JSON.parse(localStorage.getItem("dm_settings") || '{"name":"My Local Shop","upi":""}');
+  let cart = [];
+  let html5QrCode = null;
+  let isScanning = false;
+  let lastScanCode = "";
+  let lastScanTime = 0;
+
+  function beep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      osc.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.12);
+    } catch (e) {}
+  }
+
+  function speak(text) {
+    beep();
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = currentLang === "bn" ? "bn-IN" : currentLang === "hi" ? "hi-IN" : "en-IN";
+    utter.rate = 1.0;
+    window.speechSynthesis.speak(utter);
+  }
+
+  function setLanguage(lang) {
+    currentLang = lang;
+    localStorage.setItem("dm_lang", lang);
+    const t = i18n[lang];
+    document.getElementById("tabBill").innerText = t.tabBill;
+    document.getElementById("tabStock").innerText = t.tabStock;
+    document.getElementById("tabSettings").innerText = t.tabSettings;
+    document.getElementById("btnToggleCam").innerText = isScanning ? t.btnStop : t.btnStart;
+    document.getElementById("manualBarcode").placeholder = t.manualPlaceholder;
+    document.getElementById("custPhone").placeholder = t.custPhonePlaceholder;
+    document.getElementById("lblCurrentBill").innerText = t.lblCurrentBill;
+    document.getElementById("btnClearBill").innerText = t.btnClearBill;
+    document.getElementById("btnPayUpi").innerText = t.btnPayUpi;
+    document.getElementById("btnSendWa").innerText = t.btnSendWa;
+    document.getElementById("lblScanToPay").innerText = t.lblScanToPay;
+    document.getElementById("btnCompleteSale").innerText = t.btnCompleteSale;
+    document.getElementById("lblAddProduct").innerText = t.lblAddProduct;
+    document.getElementById("lblExpiryDate").innerText = t.lblExpiryDate;
+    document.getElementById("btnSaveItem").innerText = t.btnSaveItem;
+    document.getElementById("lblSavedStock").innerText = t.lblSavedStock;
+    document.getElementById("lblTotal").innerText = t.lblTotal;
+    renderBill();
+    renderStock();
+    checkExpiryAlerts();
+  }
+
+  // --- 2. BARCODE SCANNER ---
+  async function toggleScanner() {
+    const btn = document.getElementById("btnToggleCam");
+    if (isScanning) {
+      await html5QrCode.stop();
+      isScanning = false;
+      btn.innerText = i18n[currentLang].btnStart;
+      return;
+    }
+    html5QrCode = new Html5Qrcode("reader");
+    try {
+      await html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 250, height: 140 } },
+        (decodedText) => onBarcodeDetected(decodedText)
+      );
+      isScanning = true;
+      btn.innerText = i18n[currentLang].btnStop;
+    } catch (err) {
+      alert("Camera permission denied or HTTPS required: " + err);
+    }
+  }
+
+  function handleManualEntry() {
+    const input = document.getElementById("manualBarcode");
+    if (input.value.trim()) {
+      onBarcodeDetected(input.value.trim(), true);
+      input.value = "";
+    }
+  }
+
+  function onBarcodeDetected(code, bypassCooldown = false) {
+    const now = Date.now();
+    // Prevent accidental double-scans within 1.8 seconds
+    if (!bypassCooldown && code === lastScanCode && now - lastScanTime < 1800) return;
+    lastScanCode = code;
+    lastScanTime = now;
+
+    if (currentTab === "stock") {
+      document.getElementById("prodBarcode").value = code;
+      if (inventory[code]) {
+        document.getElementById("prodName").value = inventory[code].name;
+        document.getElementById("prodPrice").value = inventory[code].price;
+        document.getElementById("prodQty").value = inventory[code].qty;
+        document.getElementById("prodExpiry").value = inventory[code].expiry || "";
+      }
+      beep();
+      return;
+    }
+
+    // Billing mode
+    const item = inventory[code];
+    if (!item) {
+      speak(i18n[currentLang].voiceNotFound);
+      switchTab("stock");
+      document.getElementById("prodBarcode").value = code;
+      return;
+    }
+
+    const existing = cart.find(c => c.code === code);
+    if (existing) {
+      existing.qty += 1;
+    } else {
+      cart.push({ code, name: item.name, price: Number(item.price), qty: 1 });
+    }
+    speak(i18n[currentLang].voiceAdded(item.name, item.price));
+    renderBill();
+  }
+
+  // --- 3. BILLING, DYNAMIC UPI QR & WHATSAPP RECEIPT ---
+  function renderBill() {
+    const list = document.getElementById("billList");
+    if (cart.length === 0) {
+      list.innerHTML = `<p style="color:var(--muted);">${i18n[currentLang].lblEmptyBill}</p>`;
+      document.getElementById("billTotal").innerText = "₹0";
+      document.getElementById("upiCard").classList.add("hidden");
+      return;
+    }
+    let total = 0;
+    list.innerHTML = cart.map((item, idx) => {
+      const sub = item.price * item.qty;
+      total += sub;
+      return `
+        <div class="item-row">
+          <div>
+            <strong>${item.name}</strong><br/>
+            <span style="color:var(--muted); font-size:0.85rem;">₹${item.price} × ${item.qty}</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <strong>₹${sub}</strong>
+            <button class="btn btn-danger btn-sm" onclick="removeFromCart(${idx})">−</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+    document.getElementById("billTotal").innerText = `₹${total}`;
+  }
+
+  function removeFromCart(idx) {
+    if (cart[idx].qty > 1) cart[idx].qty -= 1;
+    else cart.splice(idx, 1);
+    renderBill();
+  }
+
+  function clearBill() {
+    cart = [];
+    const phoneInput = document.getElementById("custPhone");
+    if (phoneInput) phoneInput.value = "";
+    renderBill();
+  }
+
+  function generateUpiQR() {
+    const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+    if (total <= 0) return alert("Add items to the bill first.");
+    if (!settings.upi) {
+      alert("Please set your Shop UPI ID in 'Shop Setup' first.");
+      switchTab("settings");
+      return;
+    }
+
+    const upiUrl = `upi://pay?pa=${encodeURIComponent(settings.upi)}&pn=${encodeURIComponent(settings.name)}&am=${total.toFixed(2)}&cu=INR`;
+    const qrContainer = document.getElementById("qrcode");
+    qrContainer.innerHTML = "";
+    new QRCode(qrContainer, { text: upiUrl, width: 200, height: 200 });
+
+    document.getElementById("qrAmountText").innerText = `₹${total.toFixed(2)}`;
+    document.getElementById("qrUpiNote").innerText = `${settings.name} (${settings.upi})`;
+    document.getElementById("upiCard").classList.remove("hidden");
+    document.getElementById("upiCard").scrollIntoView({ behavior: "smooth" });
+  }
+
+  function formatWhatsAppReceipt() {
+    const now = new Date().toLocaleString("en-IN", {
+      dateStyle: "medium",
+      timeStyle: "short"
+    });
+    const lines = [
+      `*${settings.name || "Local Shop"}*`,
+      `Receipt • ${now}`,
+      `----------------------------`
+    ];
+
+    let total = 0;
+    cart.forEach((item, idx) => {
+      const qty = Number(item.qty);
+      const price = Number(item.price);
+      const sub = qty * price;
+      total += sub;
+      lines.push(`${idx + 1}. ${item.name} (${qty} × ₹${price}) = *₹${sub}*`);
+    });
+
+    lines.push(`----------------------------`);
+    lines.push(`*Total: ₹${total}*`);
+    if (settings.upi) {
+      lines.push(`UPI: \`${settings.upi}\``);
+    }
+    lines.push(`Thank you for shopping with us!`);
+
+    return { text: lines.join("\n"), total };
+  }
+
+  function normalizeIndianWhatsAppNumber(raw) {
+    const digits = (raw || "").replace(/\D/g, "");
+    if (!digits) return "";
+    if (digits.length === 10) return `91${digits}`;
+    return digits;
+  }
+
+  function sendBillOnWhatsApp() {
+    if (!cart || cart.length === 0) {
+      alert("Add items to the bill before sending on WhatsApp.");
+      return;
+    }
+
+    const { text } = formatWhatsAppReceipt();
+    const phoneInput = document.getElementById("custPhone");
+    const phone = normalizeIndianWhatsAppNumber(phoneInput ? phoneInput.value : "");
+    const encodedText = encodeURIComponent(text);
+
+    const waUrl = phone
+      ? `https://wa.me/${phone}?text=${encodedText}`
+      : `https://wa.me/?text=${encodedText}`;
+
+    window.open(waUrl, "_blank", "noopener,noreferrer");
+  }
+
+  function completeSale() {
+    cart.forEach(c => {
+      if (inventory[c.code]) {
+        inventory[c.code].qty = Math.max(0, Number(inventory[c.code].qty) - c.qty);
+      }
+    });
+    localStorage.setItem("dm_inventory", JSON.stringify(inventory));
+    clearBill();
+    renderStock();
+    checkExpiryAlerts();
+  }
+
+  // --- 4. INVENTORY & 7-DAY EXPIRY TRACKER ---
+  function saveProduct() {
+    const code = document.getElementById("prodBarcode").value.trim();
+    const name = document.getElementById("prodName").value.trim();
+    const price = parseFloat(document.getElementById("prodPrice").value);
+    const qty = parseInt(document.getElementById("prodQty").value || "0", 10);
+    const expiry = document.getElementById("prodExpiry").value;
+
+    if (!code || !name || isNaN(price)) return alert("Barcode, Name, and Price are required.");
+    inventory[code] = { name, price, qty, expiry };
+    localStorage.setItem("dm_inventory", JSON.stringify(inventory));
+
+    document.getElementById("prodBarcode").value = "";
+    document.getElementById("prodName").value = "";
+    document.getElementById("prodPrice").value = "";
+    document.getElementById("prodQty").value = "";
+    document.getElementById("prodExpiry").value = "";
+
+    speak(i18n[currentLang].voiceSaved);
+    renderStock();
+    checkExpiryAlerts();
+  }
+
+  function getExpiryStatus(expiryStr) {
+    if (!expiryStr) return null;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const exp = new Date(expiryStr);
+    const diffDays = Math.ceil((exp - today) / (1000 * 60 * 60 * 24));
+    if (diffDays < 0) return { type: "expired", label: "EXPIRED", cls: "badge-exp" };
+    if (diffDays <= 7) return { type: "soon", label: `Expires in ${diffDays}d`, cls: "badge-warn" };
+    return { type: "ok", label: expiryStr, cls: "badge-ok" };
+  }
+
+  function renderStock() {
+    const list = document.getElementById("stockList");
+    const keys = Object.keys(inventory);
+    if (keys.length === 0) {
+      list.innerHTML = `<p style="color:var(--muted);">No items saved yet.</p>`;
+      return;
+    }
+    list.innerHTML = keys.map(code => {
+      const item = inventory[code];
+      const status = getExpiryStatus(item.expiry);
+      const badge = status ? `<span class="badge ${status.cls}">${status.label}</span>` : "";
+      return `
+        <div class="item-row">
+          <div>
+            <strong>${item.name}</strong> ${badge}<br/>
+            <span style="color:var(--muted); font-size:0.85rem;">₹${item.price} • Stock: ${item.qty} • #${code}</span>
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="editItem('${code}')">Edit</button>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function editItem(code) {
+    const item = inventory[code];
+    document.getElementById("prodBarcode").value = code;
+    document.getElementById("prodName").value = item.name;
+    document.getElementById("prodPrice").value = item.price;
+    document.getElementById("prodQty").value = item.qty;
+    document.getElementById("prodExpiry").value = item.expiry || "";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function checkExpiryAlerts() {
+    const keys = Object.keys(inventory);
+    let expiringCount = 0;
+    keys.forEach(k => {
+      const st = getExpiryStatus(inventory[k].expiry);
+      if (st && (st.type === "expired" || st.type === "soon")) expiringCount++;
+    });
+    const banner = document.getElementById("expiryAlert");
+    if (expiringCount > 0) {
+      banner.innerText = i18n[currentLang].voiceExpiryWarn(expiringCount);
+      banner.classList.remove("hidden");
+    } else {
+      banner.classList.add("hidden");
+    }
+  }
+
+  // --- 5. NAVIGATION, SETTINGS & BACKUP/RESTORE ---
+  function switchTab(tab) {
+    currentTab = tab;
+    ["bill", "stock", "settings"].forEach(t => {
+      document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab);
+    });
+    document.querySelectorAll(".tab").forEach((el, i) => {
+      el.classList.toggle("active", ["bill", "stock", "settings"][i] === tab);
+    });
+    document.getElementById("scannerCard").classList.toggle("hidden", tab === "settings");
+    document.getElementById("totalBar").classList.toggle("hidden", tab !== "bill");
+  }
+
+  function saveSettings() {
+    settings.name = document.getElementById("shopName").value.trim() || "My Local Shop";
+    settings.upi = document.getElementById("shopUpi").value.trim();
+    localStorage.setItem("dm_settings", JSON.stringify(settings));
+    alert("Shop settings saved!");
+  }
+
+  function exportData() {
+    const blob = new Blob([JSON.stringify({ inventory, settings }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `dokanmate-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+  }
+
+  function importData(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const parsed = JSON.parse(e.target.result);
+        if (parsed.inventory && typeof parsed.inventory === "object") {
+          inventory = { ...inventory, ...parsed.inventory };
+          localStorage.setItem("dm_inventory", JSON.stringify(inventory));
+        }
+        if (parsed.settings && typeof parsed.settings === "object") {
+          settings = { ...settings, ...parsed.settings };
+          localStorage.setItem("dm_settings", JSON.stringify(settings));
+          document.getElementById("shopName").value = settings.name || "";
+          document.getElementById("shopUpi").value = settings.upi || "";
+        }
+        renderStock();
+        checkExpiryAlerts();
+        alert("Backup / catalog imported successfully!");
+      } catch (err) {
+        alert("Invalid JSON file: " + err.message);
+      }
+      event.target.value = "";
+    };
+    reader.readAsText(file);
+  }
+
+  // --- 6. INITIALIZATION & SERVICE WORKER REGISTRATION ---
+  document.getElementById("langSelect").value = currentLang;
+  document.getElementById("shopName").value = settings.name;
+  document.getElementById("shopUpi").value = settings.upi;
+  setLanguage(currentLang);
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch((err) => {
+        console.warn("Service Worker registration failed:", err);
+      });
+    });
+  }
+</script>
+</body>
+</html>
