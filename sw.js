@@ -1,4 +1,4 @@
-const CACHE_NAME = "dokanmate-v1";
+const CACHE_NAME = "dokanmate-v2";
 
 const CORE_ASSETS = [
   "./",
