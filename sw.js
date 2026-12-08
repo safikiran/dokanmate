@@ -1,4 +1,4 @@
-const CACHE_NAME = "dokanmate-v3"; // bump on every release
+const CACHE_NAME = "dokanmate-v4"; // bump on every release
 const CORE_ASSETS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 const CDN_ASSETS = [
   "https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js",
