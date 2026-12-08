@@ -5,28 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DokanMate — Smart Local Shop Assistant</title>
 
-  <!-- PWA Manifest & Theme -->
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#0f766e" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
 
-  <!-- Offline-Cached Scanner & QR Libraries -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
   <style>
     :root {
-      --primary: #0f766e;
-      --primary-dark: #115e59;
-      --danger: #dc2626;
-      --warning: #d97706;
-      --whatsapp: #16a34a;
-      --bg: #f8fafc;
-      --card: #ffffff;
-      --text: #0f172a;
-      --muted: #64748b;
+      --primary: #0f766e; --primary-dark: #115e59; --danger: #dc2626;
+      --warning: #d97706; --whatsapp: #16a34a; --bg: #f8fafc; --card: #ffffff;
+      --text: #0f172a; --muted: #64748b; --hdr: 54px;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 84px; }
@@ -36,194 +29,174 @@
       position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 6px rgba(0,0,0,0.12);
     }
     header h1 { margin: 0; font-size: 1.15rem; }
-    select, input, button {
-      font-size: 1rem; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1;
-    }
+    select, input, button { font-size: 1rem; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1; }
     header select { background: white; color: var(--text); padding: 6px 10px; font-weight: 600; }
-    .tabs {
-      display: flex; background: white; border-bottom: 1px solid #e2e8f0;
-      position: sticky; top: 54px; z-index: 9;
-    }
+    .tabs { display: flex; background: white; border-bottom: 1px solid #e2e8f0; position: sticky; top: var(--hdr); z-index: 9; }
     .tab {
-      flex: 1; text-align: center; padding: 12px 6px; font-weight: 600;
-      cursor: pointer; border-bottom: 3px solid transparent; color: var(--muted);
+      flex: 1; text-align: center; padding: 12px 6px; font-weight: 600; cursor: pointer;
+      border: none; border-bottom: 3px solid transparent; border-radius: 0; background: white; color: var(--muted);
     }
     .tab.active { color: var(--primary); border-bottom-color: var(--primary); background: #f0fdfa; }
     .container { max-width: 600px; margin: 0 auto; padding: 14px; }
-    .card {
-      background: var(--card); border-radius: 12px; padding: 14px;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 14px;
-    }
+    .card { background: var(--card); border-radius: 12px; padding: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 14px; }
     #reader { width: 100%; border-radius: 10px; overflow: hidden; background: #000; }
-    .btn {
-      background: var(--primary); color: white; border: none; font-weight: 600;
-      cursor: pointer; width: 100%; margin-top: 8px;
-    }
+    .btn { background: var(--primary); color: white; border: none; font-weight: 600; cursor: pointer; width: 100%; margin-top: 8px; }
     .btn:active { background: var(--primary-dark); }
     .btn-secondary { background: #334155; }
     .btn-danger { background: var(--danger); }
     .btn-wa { background: var(--whatsapp); }
     .btn-sm { width: auto; padding: 8px 12px; font-size: 0.9rem; margin-top: 0; white-space: nowrap; }
     .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
-    .row > * { flex: 1; }
+    .row > * { flex: 1; min-width: 0; }
     .row > .btn-sm { flex: 0 0 auto; }
-    .item-row {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 10px 0; border-bottom: 1px solid #f1f5f9;
-    }
+    .item-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #f1f5f9; gap: 8px; }
     .item-row:last-child { border-bottom: none; }
-    .badge {
-      display: inline-block; padding: 2px 8px; border-radius: 999px;
-      font-size: 0.75rem; font-weight: 700;
-    }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
     .badge-exp { background: #fee2e2; color: var(--danger); }
     .badge-warn { background: #fef3c7; color: var(--warning); }
     .badge-ok { background: #dcfce7; color: #15803d; }
+    .badge-none { background: #e2e8f0; color: #475569; }
     .total-bar {
-      position: fixed; bottom: 0; left: 0; right: 0; background: white;
-      border-top: 1px solid #cbd5e1; padding: 12px 16px;
-      display: flex; justify-content: space-between; align-items: center;
+      position: fixed; bottom: 0; left: 0; right: 0; background: white; border-top: 1px solid #cbd5e1;
+      padding: 12px 16px; display: flex; justify-content: space-between; align-items: center;
       box-shadow: 0 -2px 10px rgba(0,0,0,0.08); z-index: 10;
     }
     .hidden { display: none !important; }
     #qrcode { display: flex; justify-content: center; margin: 16px 0; }
-    .alert-banner {
-      background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;
-      padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 0.9rem;
-      font-weight: 600;
+    .alert-banner { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 0.9rem; font-weight: 600; }
+    .lookup-status { font-size: 0.85rem; color: var(--primary); margin-bottom: 6px; min-height: 1.2em; font-weight: 500; }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.9rem; color: var(--text); cursor: pointer; }
+    .checkbox-row input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); }
+    .format-select { background: #f8fafc; font-weight: 600; color: var(--text); }
+    .share-hint { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+    .search-results { margin-top: 6px; max-height: 260px; overflow-y: auto; border-radius: 8px; }
+    .result {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%;
+      text-align: left; background: #f8fafc; color: var(--text); border: 1px solid #e2e8f0;
+      margin-bottom: 4px; cursor: pointer; padding: 10px 12px;
     }
-    .lookup-status {
-      font-size: 0.85rem; color: var(--primary); margin-bottom: 6px; min-height: 1.2em; font-weight: 500;
-    }
-    .checkbox-row {
-      display: flex; align-items: center; gap: 8px; margin-top: 8px;
-      font-size: 0.9rem; color: var(--text); cursor: pointer;
-    }
-    .checkbox-row input[type="checkbox"] {
-      width: 18px; height: 18px; margin: 0; accent-color: var(--primary);
-    }
-    .format-select {
-      background: #f8fafc; font-weight: 600; color: var(--text);
-    }
-    .share-hint {
-      font-size: 0.8rem; color: var(--muted); margin-top: 6px;
-    }
+    .result:active { background: #e2e8f0; }
+    .result small { color: var(--muted); display: block; }
+    .qty-controls { display: flex; align-items: center; gap: 6px; }
+    .cart-warn { font-size: 0.85rem; color: var(--warning); font-weight: 600; min-height: 1.2em; margin-top: 6px; }
   </style>
 </head>
 <body>
 
-<header>
+<header id="appHeader">
   <h1 id="appTitle">DokanMate</h1>
-  <select id="langSelect" onchange="setLanguage(this.value)">
+  <select id="langSelect" aria-label="Language">
     <option value="en">English</option>
     <option value="bn">বাংলা (Bengali)</option>
     <option value="hi">हिन्दी (Hindi)</option>
   </select>
 </header>
 
-<div class="tabs">
-  <div class="tab active" onclick="switchTab('bill')" id="tabBill">Billing & Scan</div>
-  <div class="tab" onclick="switchTab('stock')" id="tabStock">Stock & Expiry</div>
-  <div class="tab" onclick="switchTab('settings')" id="tabSettings">Shop Setup</div>
+<div class="tabs" role="tablist">
+  <button class="tab active" role="tab" aria-selected="true" data-tab="bill" id="tabBill" data-i18n="tabBill">Billing & Scan</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="stock" id="tabStock" data-i18n="tabStock">Stock & Expiry</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="settings" id="tabSettings" data-i18n="tabSettings">Shop Setup</button>
 </div>
 
 <div class="container">
-  <!-- Expiry Alert Banner -->
-  <div id="expiryAlert" class="alert-banner hidden"></div>
+  <div id="expiryAlert" class="alert-banner hidden" role="alert"></div>
 
-  <!-- Shared Camera & Manual Barcode Scanner -->
   <div class="card" id="scannerCard">
     <div id="reader"></div>
     <div class="row">
-      <button class="btn" id="btnToggleCam" onclick="toggleScanner()" style="margin-top:0;">Start Camera</button>
+      <button class="btn" id="btnToggleCam" style="margin-top:0;">Start Camera</button>
     </div>
     <div class="row">
-      <input type="text" id="manualBarcode" placeholder="Or type barcode..." />
-      <button class="btn btn-secondary btn-sm" onclick="handleManualEntry()">OK</button>
+      <input type="text" id="manualBarcode" data-i18n-ph="manualPlaceholder" placeholder="Or type barcode..." aria-label="Barcode" />
+      <button class="btn btn-secondary btn-sm" id="btnManualOk">OK</button>
     </div>
   </div>
 
-  <!-- TAB 1: BILLING, UPI QR & MULTI-FORMAT WHATSAPP RECEIPT -->
+  <!-- TAB 1: BILLING -->
   <div id="view-bill">
+    <!-- Searchable item picker (works for items with or without barcode) -->
     <div class="card">
-      <h3 style="margin-top:0;" id="lblCurrentBill">Current Bill</h3>
-      <div id="billList">
-        <p style="color:var(--muted);" id="lblEmptyBill">Scan an item to start billing.</p>
-      </div>
+      <input type="search" id="itemSearch" style="width:100%;" autocomplete="off"
+             data-i18n-ph="searchPlaceholder" placeholder="Search item by name or barcode..." aria-label="Search items" />
+      <div id="searchResults" class="search-results"></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;" id="lblCurrentBill" data-i18n="lblCurrentBill">Current Bill</h3>
+      <div id="billList"></div>
+      <div id="cartWarn" class="cart-warn" role="status"></div>
 
       <div class="row" style="margin-top:12px;">
-        <button class="btn btn-danger" onclick="clearBill()" id="btnClearBill">Clear</button>
-        <button class="btn" onclick="generateUpiQR()" id="btnPayUpi">Show UPI QR</button>
+        <button class="btn btn-danger" id="btnClearBill" data-i18n="btnClearBill">Clear</button>
+        <button class="btn" id="btnPayUpi" data-i18n="btnPayUpi">Show UPI QR</button>
       </div>
 
-      <!-- Receipt Format & QR Option on Billing Screen -->
       <div class="row" style="margin-top:10px;">
-        <select id="billReceiptFormat" class="format-select" onchange="syncReceiptFormat(this.value)" aria-label="Receipt Format">
+        <select id="billReceiptFormat" class="format-select" aria-label="Receipt Format">
           <option value="png">PNG Receipt + QR</option>
           <option value="pdf">PDF Receipt + QR</option>
           <option value="text">Text Only</option>
         </select>
         <label class="checkbox-row" style="margin-top:0; flex:1.2;">
-          <input type="checkbox" id="billIncludeQr" checked onchange="syncIncludeQr(this.checked)" />
-          <span id="lblBillIncludeQr">Include UPI QR</span>
+          <input type="checkbox" id="billIncludeQr" checked />
+          <span id="lblBillIncludeQr" data-i18n="lblBillIncludeQr">Include UPI QR</span>
         </label>
       </div>
 
-      <!-- Customer WhatsApp Receipt Row -->
       <div class="row" style="margin-top:8px;">
-        <input type="tel" id="custPhone" placeholder="Customer WhatsApp (optional)" />
-        <button class="btn btn-wa btn-sm" onclick="sendBillOnWhatsApp()" id="btnSendWa">Send WhatsApp</button>
+        <input type="tel" id="custPhone" data-i18n-ph="custPhonePlaceholder" placeholder="Customer WhatsApp (optional)" aria-label="Customer phone" />
+        <button class="btn btn-wa btn-sm" id="btnSendWa" data-i18n="btnSendWa">Send WhatsApp</button>
       </div>
       <div id="shareHint" class="share-hint hidden"></div>
     </div>
 
-    <!-- Dynamic UPI QR Card -->
     <div class="card hidden" id="upiCard" style="text-align:center;">
-      <h3 id="lblScanToPay">Scan with any UPI App</h3>
+      <h3 id="lblScanToPay" data-i18n="lblScanToPay">Scan with any UPI App</h3>
       <div style="font-size:1.5rem; font-weight:800; color:var(--primary);" id="qrAmountText">₹0</div>
       <div id="qrcode"></div>
       <p style="font-size:0.85rem; color:var(--muted);" id="qrUpiNote"></p>
-      <button class="btn" onclick="completeSale()" id="btnCompleteSale">Payment Received (Deduct Stock)</button>
+      <button class="btn" id="btnCompleteSale" data-i18n="btnCompleteSale">Payment Received (Deduct Stock)</button>
     </div>
   </div>
 
-  <!-- TAB 2: INVENTORY & EXPIRY -->
+  <!-- TAB 2: INVENTORY -->
   <div id="view-stock" class="hidden">
     <div class="card">
-      <h3 style="margin-top:0;" id="lblAddProduct">Add / Update Item</h3>
-      <div id="lookupStatus" class="lookup-status"></div>
+      <h3 style="margin-top:0;" id="lblAddProduct" data-i18n="lblAddProduct">Add / Update Item</h3>
+      <div id="lookupStatus" class="lookup-status" role="status"></div>
+      <input type="hidden" id="prodId" />
       <div class="row" style="margin-top:0; margin-bottom:8px;">
-        <input type="text" id="prodBarcode" placeholder="Barcode" />
-        <button class="btn btn-secondary btn-sm" onclick="triggerBarcodeLookup()">Auto-Fill</button>
+        <input type="text" id="prodBarcode" data-i18n-ph="barcodePh" placeholder="Barcode (optional)" aria-label="Barcode" />
+        <button class="btn btn-secondary btn-sm" id="btnLookup">Auto-Fill</button>
       </div>
-      <input type="text" id="prodName" placeholder="Product Name (e.g., Biscuit 100g)" style="width:100%; margin-bottom:8px;" />
+      <input type="text" id="prodName" maxlength="120" data-i18n-ph="namePh" placeholder="Product Name (e.g., Loose Rice, Biscuit 100g)" style="width:100%; margin-bottom:8px;" aria-label="Product name" />
       <div class="row">
-        <input type="number" id="prodPrice" placeholder="Price (₹)" />
-        <input type="number" id="prodQty" placeholder="Stock Qty" />
+        <input type="number" id="prodPrice" min="0" step="0.01" data-i18n-ph="pricePh" placeholder="Price (₹)" aria-label="Price" />
+        <input type="number" id="prodQty" min="0" step="any" data-i18n-ph="qtyPh" placeholder="Stock Qty" aria-label="Stock quantity" />
       </div>
       <div style="margin-top:8px;">
-        <label style="font-size:0.85rem; color:var(--muted);" id="lblExpiryDate">Expiry Date:</label>
+        <label style="font-size:0.85rem; color:var(--muted);" id="lblExpiryDate" for="prodExpiry" data-i18n="lblExpiryDate">Expiry Date:</label>
         <input type="date" id="prodExpiry" style="width:100%; margin-top:4px;" />
       </div>
-      <button class="btn" onclick="saveProduct()" id="btnSaveItem">Save Item</button>
+      <button class="btn" id="btnSaveItem" data-i18n="btnSaveItem">Save Item</button>
+      <button class="btn btn-secondary hidden" id="btnCancelEdit" data-i18n="btnCancelEdit">Cancel Edit</button>
     </div>
 
     <div class="card">
-      <h3 style="margin-top:0;" id="lblSavedStock">Saved Inventory</h3>
+      <h3 style="margin-top:0;" id="lblSavedStock" data-i18n="lblSavedStock">Saved Inventory</h3>
+      <input type="search" id="stockFilter" style="width:100%; margin-bottom:6px;" data-i18n-ph="searchPlaceholder" placeholder="Search item by name or barcode..." aria-label="Filter inventory" />
       <div id="stockList"></div>
     </div>
   </div>
 
-  <!-- TAB 3: SHOP SETTINGS & DATA BACKUP/RESTORE -->
+  <!-- TAB 3: SETTINGS -->
   <div id="view-settings" class="hidden">
     <div class="card">
-      <h3 style="margin-top:0;" id="lblShopDetails">Shop UPI & Receipt Settings</h3>
-      <input type="text" id="shopName" placeholder="Shop Name" style="width:100%; margin-bottom:8px;" />
-      <input type="text" id="shopUpi" placeholder="UPI ID (e.g., shopname@okaxis)" style="width:100%; margin-bottom:8px;" />
+      <h3 style="margin-top:0;" id="lblShopDetails" data-i18n="lblShopDetails">Shop UPI & Receipt Settings</h3>
+      <input type="text" id="shopName" placeholder="Shop Name" style="width:100%; margin-bottom:8px;" aria-label="Shop name" />
+      <input type="text" id="shopUpi" placeholder="UPI ID (e.g., shopname@okaxis)" style="width:100%; margin-bottom:8px;" aria-label="UPI ID" />
 
-      <label style="font-size:0.85rem; color:var(--muted); display:block; margin-top:4px;" id="lblDefaultFormat">
-        Default WhatsApp Bill Format:
-      </label>
+      <label style="font-size:0.85rem; color:var(--muted); display:block; margin-top:4px;" id="lblDefaultFormat" for="defaultReceiptFormat" data-i18n="lblDefaultFormat">Default WhatsApp Bill Format:</label>
       <select id="defaultReceiptFormat" class="format-select" style="width:100%; margin-top:4px;">
         <option value="png">PNG Image Receipt (Recommended — shows QR directly)</option>
         <option value="pdf">PDF Document Receipt (with QR)</option>
@@ -232,41 +205,39 @@
 
       <label class="checkbox-row">
         <input type="checkbox" id="defaultIncludeQr" checked />
-        <span id="lblDefaultIncludeQr">Embed dynamic UPI payment QR on PNG/PDF receipts</span>
+        <span id="lblDefaultIncludeQr" data-i18n="lblDefaultIncludeQr">Embed dynamic UPI payment QR on PNG/PDF receipts</span>
       </label>
 
-      <button class="btn" onclick="saveSettings()" id="btnSaveSettings" style="margin-top:12px;">Save Settings</button>
+      <button class="btn" id="btnSaveSettings" data-i18n="btnSaveSettings" style="margin-top:12px;">Save Settings</button>
     </div>
 
     <div class="card">
-      <h3 style="margin-top:0;" id="lblBackup">Offline Data Backup & Starter Catalog</h3>
-      <p style="font-size:0.85rem; color:var(--muted);" id="lblBackupNote">
+      <h3 style="margin-top:0;" id="lblBackup" data-i18n="lblBackup">Offline Data Backup & Starter Catalog</h3>
+      <p style="font-size:0.85rem; color:var(--muted);" id="lblBackupNote" data-i18n="lblBackupNote">
         Export your shop data or import a pre-seeded starter catalog (.json).
       </p>
-      <button class="btn btn-secondary" onclick="exportData()" id="btnExport">Download Backup (.json)</button>
-      <button class="btn" onclick="document.getElementById('importFile').click()" id="btnImport">Import / Restore (.json)</button>
-      <input type="file" id="importFile" accept=".json,application/json" class="hidden" onchange="importData(event)" />
+      <button class="btn btn-secondary" id="btnExport" data-i18n="btnExport">Download Backup (.json)</button>
+      <button class="btn" id="btnImport" data-i18n="btnImport">Import / Restore (.json)</button>
+      <input type="file" id="importFile" accept=".json,application/json" class="hidden" />
     </div>
   </div>
 </div>
 
-<!-- Fixed Bottom Total Bar -->
 <div class="total-bar" id="totalBar">
   <div>
-    <span style="color:var(--muted); font-size:0.85rem;" id="lblTotal">Total:</span>
+    <span style="color:var(--muted); font-size:0.85rem;" id="lblTotal" data-i18n="lblTotal">Total:</span>
     <strong style="font-size:1.35rem; margin-left:6px;" id="billTotal">₹0</strong>
   </div>
   <div style="display:flex; gap:8px;">
-    <button class="btn btn-wa btn-sm" onclick="sendBillOnWhatsApp()" id="btnQuickWa">WhatsApp</button>
-    <button class="btn btn-sm" onclick="generateUpiQR()" id="btnQuickPay">UPI QR</button>
+    <button class="btn btn-wa btn-sm" id="btnQuickWa" data-i18n="btnQuickWa">WhatsApp</button>
+    <button class="btn btn-sm" id="btnQuickPay" data-i18n="btnQuickPay">UPI QR</button>
   </div>
 </div>
 
-<!-- Off-screen QR staging container for rendering receipt PNG/PDF -->
 <div id="offscreenQr" class="hidden" aria-hidden="true"></div>
 
 <script>
-  // --- 0. BUILT-IN OFFLINE INDIAN FMCG REFERENCE DICTIONARY ---
+  // --- 0. BUILT-IN OFFLINE FMCG REFERENCE DICTIONARY (prices are only suggestions; verify against real packs) ---
   const BUILTIN_CATALOG = {
     "8901058851243": { name: "Maggi 2-Minute Masala Noodles 70g", price: 14 },
     "8901063092617": { name: "Britannia Good Day Cashew 100g", price: 20 },
@@ -295,135 +266,211 @@
     "8901063151017": { name: "Britannia Brown Bread 400g", price: 50 }
   };
 
-  // --- 1. LOCALIZATION & VOICE FEEDBACK ---
+  // --- 1. HELPERS ---
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+  const money = (n) => { const v = round2(n); return "₹" + (Number.isInteger(v) ? v : v.toFixed(2)); };
+  const UPI_RE = /^[\w.\-]{2,}@[a-zA-Z]{2,}$/;
+  const parseLocalDate = (s) => new Date(s + "T00:00:00");
+  const newItemId = () => "itm_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const cartTotal = () => round2(cart.reduce((s, c) => s + Math.round(c.price * 100) * c.qty, 0) / 100);
+  const $ = (id) => document.getElementById(id);
+
+  function safeParse(key, fallback) {
+    try {
+      const v = JSON.parse(localStorage.getItem(key));
+      return v && typeof v === "object" ? v : fallback;
+    } catch (e) { return fallback; }
+  }
+
+  // --- 2. LOCALIZATION ---
   const i18n = {
     en: {
-      tabBill: "Billing & Scan",
-      tabStock: "Stock & Expiry",
-      tabSettings: "Shop Setup",
-      btnStart: "Start Camera",
-      btnStop: "Stop Camera",
-      manualPlaceholder: "Or type barcode...",
-      custPhonePlaceholder: "Customer WhatsApp (optional)",
-      lblCurrentBill: "Current Bill",
-      lblEmptyBill: "Scan an item to start billing.",
-      btnClearBill: "Clear",
-      btnPayUpi: "Show UPI QR",
-      btnSendWa: "Send WhatsApp",
-      lblBillIncludeQr: "Include UPI QR",
-      lblScanToPay: "Scan with any UPI App",
+      tabBill: "Billing & Scan", tabStock: "Stock & Expiry", tabSettings: "Shop Setup",
+      btnStart: "Start Camera", btnStop: "Stop Camera",
+      manualPlaceholder: "Or type barcode...", custPhonePlaceholder: "Customer WhatsApp (optional)",
+      searchPlaceholder: "Search item by name or barcode...",
+      searchNone: "No matching item. Add it in Stock & Expiry.",
+      lblCurrentBill: "Current Bill", lblEmptyBill: "Search or scan an item to start billing.",
+      btnClearBill: "Clear", btnPayUpi: "Show UPI QR", btnSendWa: "Send WhatsApp",
+      lblBillIncludeQr: "Include UPI QR", lblScanToPay: "Scan with any UPI App",
       btnCompleteSale: "Payment Received (Deduct Stock)",
-      lblAddProduct: "Add / Update Item",
-      lblExpiryDate: "Expiry Date:",
-      btnSaveItem: "Save Item",
-      lblSavedStock: "Saved Inventory",
-      lblTotal: "Total:",
-      receiptTitle: "TAX / RETAIL RECEIPT",
-      receiptItemHdr: "Item",
-      receiptQtyHdr: "Qty",
-      receiptAmtHdr: "Amount",
-      receiptTotalLbl: "GRAND TOTAL",
-      receiptScanPay: "Scan with any UPI App to Pay",
+      lblAddProduct: "Add / Update Item", lblExpiryDate: "Expiry Date:", btnSaveItem: "Save Item",
+      btnCancelEdit: "Cancel Edit", lblSavedStock: "Saved Inventory", lblTotal: "Total:",
+      barcodePh: "Barcode (optional)", namePh: "Product Name (e.g., Loose Rice, Biscuit 100g)",
+      pricePh: "Price (₹)", qtyPh: "Stock Qty",
+      lblShopDetails: "Shop UPI & Receipt Settings", lblDefaultFormat: "Default WhatsApp Bill Format:",
+      lblDefaultIncludeQr: "Embed dynamic UPI payment QR on PNG/PDF receipts",
+      btnSaveSettings: "Save Settings", lblBackup: "Offline Data Backup & Starter Catalog",
+      lblBackupNote: "Export your shop data or import a pre-seeded starter catalog (.json).",
+      btnExport: "Download Backup (.json)", btnImport: "Import / Restore (.json)",
+      btnQuickWa: "WhatsApp", btnQuickPay: "UPI QR",
+      edit: "Edit", del: "Delete", addBarcode: "Add barcode", noBarcode: "No barcode",
+      stockLbl: "Stock", expired: "EXPIRED", expiresIn: (d) => `Expires in ${d}d`,
+      noItems: "No items saved yet.",
+      receiptTitle: "CASH MEMO / RECEIPT", receiptItemHdr: "Item", receiptQtyHdr: "Qty", receiptAmtHdr: "Amount",
+      receiptTotalLbl: "GRAND TOTAL", receiptScanPay: "Scan with any UPI App to Pay",
       receiptThanks: "Thank you for shopping with us!",
       voiceAdded: (name, price) => `${name}, rupees ${price} added`,
       voiceNotFound: "New item. Checking product details.",
       voiceSaved: "Item saved",
-      voiceExpiryWarn: (count) => `Warning: ${count} items expiring within 7 days.`
+      voiceExpiryWarn: (count) => `Warning: ${count} items expired or expiring within 7 days.`,
+      stDone: "Loaded existing item from shop stock (edit to update).",
+      stBuiltin: "Auto-filled from built-in offline catalog! Enter Qty & Expiry.",
+      stSearching: "Searching product database online...",
+      stOnline: "Auto-filled from online database! Enter Price, Qty & Expiry.",
+      stNew: "New item — enter Name, Price, Qty & Expiry manually.",
+      stEditing: "Editing existing saved item.",
+      warnOut: (n) => `${n} is out of stock.`,
+      warnExpired: (n) => `${n} is EXPIRED.`
     },
     bn: {
-      tabBill: "বিল ও স্ক্যান",
-      tabStock: "স্টক ও মেয়াদ",
-      tabSettings: "দোকান সেটিংস",
-      btnStart: "ক্যামেরা চালু করুন",
-      btnStop: "ক্যামেরা বন্ধ করুন",
-      manualPlaceholder: "অথবা বারকোড লিখুন...",
-      custPhonePlaceholder: "ক্রেতার WhatsApp নম্বর (ঐচ্ছিক)",
-      lblCurrentBill: "বর্তমান বিল",
-      lblEmptyBill: "বিল করতে পণ্য স্ক্যান করুন।",
-      btnClearBill: "মুছুন",
-      btnPayUpi: "UPI QR দেখান",
-      btnSendWa: "WhatsApp বিল",
-      lblBillIncludeQr: "UPI QR যোগ করুন",
-      lblScanToPay: "যেকোনো UPI অ্যাপ দিয়ে স্ক্যান করুন",
+      tabBill: "বিল ও স্ক্যান", tabStock: "স্টক ও মেয়াদ", tabSettings: "দোকান সেটিংস",
+      btnStart: "ক্যামেরা চালু করুন", btnStop: "ক্যামেরা বন্ধ করুন",
+      manualPlaceholder: "অথবা বারকোড লিখুন...", custPhonePlaceholder: "ক্রেতার WhatsApp নম্বর (ঐচ্ছিক)",
+      searchPlaceholder: "নাম বা বারকোড দিয়ে পণ্য খুঁজুন...",
+      searchNone: "কোনো পণ্য মেলেনি। স্টক ট্যাবে যোগ করুন।",
+      lblCurrentBill: "বর্তমান বিল", lblEmptyBill: "বিল করতে পণ্য খুঁজুন বা স্ক্যান করুন।",
+      btnClearBill: "মুছুন", btnPayUpi: "UPI QR দেখান", btnSendWa: "WhatsApp বিল",
+      lblBillIncludeQr: "UPI QR যোগ করুন", lblScanToPay: "যেকোনো UPI অ্যাপ দিয়ে স্ক্যান করুন",
       btnCompleteSale: "পেমেন্ট সম্পন্ন (স্টক বাদ দিন)",
-      lblAddProduct: "নতুন পণ্য যোগ / আপডেট",
-      lblExpiryDate: "মেয়াদ শেষের তারিখ (Expiry):",
-      btnSaveItem: "সেভ করুন",
-      lblSavedStock: "দোকানের স্টক",
-      lblTotal: "মোট:",
-      receiptTitle: "দোকানের ক্যাশ মেমো / বিল",
-      receiptItemHdr: "পণ্য",
-      receiptQtyHdr: "পরিমাণ",
-      receiptAmtHdr: "মূল্য",
-      receiptTotalLbl: "সর্বমোট বিল",
-      receiptScanPay: "পেমেন্ট করতে UPI অ্যাপ দিয়ে স্ক্যান করুন",
+      lblAddProduct: "নতুন পণ্য যোগ / আপডেট", lblExpiryDate: "মেয়াদ শেষের তারিখ (Expiry):", btnSaveItem: "সেভ করুন",
+      btnCancelEdit: "সম্পাদনা বাতিল", lblSavedStock: "দোকানের স্টক", lblTotal: "মোট:",
+      barcodePh: "বারকোড (ঐচ্ছিক)", namePh: "পণ্যের নাম (যেমন: খোলা চাল, বিস্কুট 100g)",
+      pricePh: "দাম (₹)", qtyPh: "স্টকের পরিমাণ",
+      lblShopDetails: "দোকানের UPI ও রসিদ সেটিংস", lblDefaultFormat: "ডিফল্ট WhatsApp বিলের ধরন:",
+      lblDefaultIncludeQr: "PNG/PDF রসিদে UPI পেমেন্ট QR যোগ করুন",
+      btnSaveSettings: "সেটিংস সেভ করুন", lblBackup: "অফলাইন ব্যাকআপ ও স্টার্টার ক্যাটালগ",
+      lblBackupNote: "দোকানের ডেটা এক্সপোর্ট করুন বা স্টার্টার ক্যাটালগ (.json) ইমপোর্ট করুন।",
+      btnExport: "ব্যাকআপ ডাউনলোড (.json)", btnImport: "ইমপোর্ট / রিস্টোর (.json)",
+      btnQuickWa: "WhatsApp", btnQuickPay: "UPI QR",
+      edit: "এডিট", del: "মুছুন", addBarcode: "বারকোড যোগ", noBarcode: "বারকোড নেই",
+      stockLbl: "স্টক", expired: "মেয়াদোত্তীর্ণ", expiresIn: (d) => `${d} দিনে মেয়াদ শেষ`,
+      noItems: "এখনো কোনো পণ্য সেভ হয়নি।",
+      receiptTitle: "দোকানের ক্যাশ মেমো / বিল", receiptItemHdr: "পণ্য", receiptQtyHdr: "পরিমাণ", receiptAmtHdr: "মূল্য",
+      receiptTotalLbl: "সর্বমোট বিল", receiptScanPay: "পেমেন্ট করতে UPI অ্যাপ দিয়ে স্ক্যান করুন",
       receiptThanks: "আমাদের দোকানে কেনাকাটার জন্য ধন্যবাদ!",
       voiceAdded: (name, price) => `${name}, ${price} টাকা যোগ করা হয়েছে`,
       voiceNotFound: "নতুন পণ্য। পণ্যের তথ্য খোঁজা হচ্ছে।",
       voiceSaved: "পণ্য সেভ হয়েছে",
-      voiceExpiryWarn: (count) => `সতর্কতা: ${count}টি পণ্যের মেয়াদ ৭ দিনের মধ্যে শেষ হবে।`
+      voiceExpiryWarn: (count) => `সতর্কতা: ${count}টি পণ্যের মেয়াদ শেষ বা ৭ দিনের মধ্যে শেষ হবে।`,
+      stDone: "স্টক থেকে পণ্য লোড হয়েছে (আপডেট করতে এডিট করুন)।",
+      stBuiltin: "অফলাইন ক্যাটালগ থেকে পূরণ হয়েছে! পরিমাণ ও মেয়াদ দিন।",
+      stSearching: "অনলাইনে পণ্য খোঁজা হচ্ছে...",
+      stOnline: "অনলাইন ডেটাবেস থেকে পূরণ হয়েছে! দাম, পরিমাণ ও মেয়াদ দিন।",
+      stNew: "নতুন পণ্য — নাম, দাম, পরিমাণ ও মেয়াদ লিখুন।",
+      stEditing: "সেভ করা পণ্য এডিট করা হচ্ছে।",
+      warnOut: (n) => `${n} স্টকে নেই।`,
+      warnExpired: (n) => `${n} মেয়াদোত্তীর্ণ।`
     },
     hi: {
-      tabBill: "बिल और स्कैन",
-      tabStock: "स्टॉक और एक्सपायरी",
-      tabSettings: "दुकान सेटिंग्स",
-      btnStart: "कैमरा चालू करें",
-      btnStop: "कैमरा बंद करें",
-      manualPlaceholder: "या बारकोड टाइप करें...",
-      custPhonePlaceholder: "ग्राहक का WhatsApp नंबर (वैकल्पिक)",
-      lblCurrentBill: "वर्तमान बिल",
-      lblEmptyBill: "बिल बनाने के लिए आइटम स्कैन करें।",
-      btnClearBill: "साफ़ करें",
-      btnPayUpi: "UPI QR दिखाएं",
-      btnSendWa: "WhatsApp बिल",
-      lblBillIncludeQr: "UPI QR जोड़ें",
-      lblScanToPay: "किसी भी UPI ऐप से स्कैन करें",
+      tabBill: "बिल और स्कैन", tabStock: "स्टॉक और एक्सपायरी", tabSettings: "दुकान सेटिंग्स",
+      btnStart: "कैमरा चालू करें", btnStop: "कैमरा बंद करें",
+      manualPlaceholder: "या बारकोड टाइप करें...", custPhonePlaceholder: "ग्राहक का WhatsApp नंबर (वैकल्पिक)",
+      searchPlaceholder: "नाम या बारकोड से आइटम खोजें...",
+      searchNone: "कोई आइटम नहीं मिला। स्टॉक टैब में जोड़ें।",
+      lblCurrentBill: "वर्तमान बिल", lblEmptyBill: "बिल बनाने के लिए आइटम खोजें या स्कैन करें।",
+      btnClearBill: "साफ़ करें", btnPayUpi: "UPI QR दिखाएं", btnSendWa: "WhatsApp बिल",
+      lblBillIncludeQr: "UPI QR जोड़ें", lblScanToPay: "किसी भी UPI ऐप से स्कैन करें",
       btnCompleteSale: "पेमेंट मिल गया (स्टॉक घटाएं)",
-      lblAddProduct: "नया आइटम जोड़ें / बदलें",
-      lblExpiryDate: "एक्सपायरी तारीख:",
-      btnSaveItem: "सेव करें",
-      lblSavedStock: "दुकान का स्टॉक",
-      lblTotal: "कुल:",
-      receiptTitle: "रिटेल बिल / रसीद",
-      receiptItemHdr: "आइटम",
-      receiptQtyHdr: "मात्रा",
-      receiptAmtHdr: "राशि",
-      receiptTotalLbl: "कुल राशि",
-      receiptScanPay: "पेमेंट के लिए किसी भी UPI ऐप से स्कैन करें",
+      lblAddProduct: "नया आइटम जोड़ें / बदलें", lblExpiryDate: "एक्सपायरी तारीख:", btnSaveItem: "सेव करें",
+      btnCancelEdit: "एडिट रद्द करें", lblSavedStock: "दुकान का स्टॉक", lblTotal: "कुल:",
+      barcodePh: "बारकोड (वैकल्पिक)", namePh: "प्रोडक्ट का नाम (जैसे: खुला चावल, बिस्कुट 100g)",
+      pricePh: "कीमत (₹)", qtyPh: "स्टॉक मात्रा",
+      lblShopDetails: "दुकान UPI और रसीद सेटिंग्स", lblDefaultFormat: "डिफ़ॉल्ट WhatsApp बिल फ़ॉर्मेट:",
+      lblDefaultIncludeQr: "PNG/PDF रसीद में UPI पेमेंट QR जोड़ें",
+      btnSaveSettings: "सेटिंग्स सेव करें", lblBackup: "ऑफ़लाइन बैकअप और स्टार्टर कैटलॉग",
+      lblBackupNote: "दुकान का डेटा एक्सपोर्ट करें या स्टार्टर कैटलॉग (.json) इम्पोर्ट करें।",
+      btnExport: "बैकअप डाउनलोड (.json)", btnImport: "इम्पोर्ट / रिस्टोर (.json)",
+      btnQuickWa: "WhatsApp", btnQuickPay: "UPI QR",
+      edit: "एडिट", del: "हटाएं", addBarcode: "बारकोड जोड़ें", noBarcode: "बारकोड नहीं",
+      stockLbl: "स्टॉक", expired: "एक्सपायर्ड", expiresIn: (d) => `${d} दिन में एक्सपायर`,
+      noItems: "अभी कोई आइटम सेव नहीं है।",
+      receiptTitle: "कैश मेमो / रसीद", receiptItemHdr: "आइटम", receiptQtyHdr: "मात्रा", receiptAmtHdr: "राशि",
+      receiptTotalLbl: "कुल राशि", receiptScanPay: "पेमेंट के लिए किसी भी UPI ऐप से स्कैन करें",
       receiptThanks: "खरीदारी के लिए धन्यवाद!",
       voiceAdded: (name, price) => `${name}, ${price} रुपये जोड़े गए`,
       voiceNotFound: "नया आइटम। प्रोडक्ट की जानकारी खोजी जा रही है।",
       voiceSaved: "आइटम सेव हो गया",
-      voiceExpiryWarn: (count) => `चेतावनी: ${count} आइटम 7 दिनों में एक्सपायर होने वाले हैं।`
+      voiceExpiryWarn: (count) => `चेतावनी: ${count} आइटम एक्सपायर हैं या 7 दिनों में होने वाले हैं।`,
+      stDone: "स्टॉक से आइटम लोड हुआ (बदलने के लिए एडिट करें)।",
+      stBuiltin: "ऑफ़लाइन कैटलॉग से भर गया! मात्रा और एक्सपायरी डालें।",
+      stSearching: "ऑनलाइन प्रोडक्ट खोजा जा रहा है...",
+      stOnline: "ऑनलाइन डेटाबेस से भर गया! कीमत, मात्रा और एक्सपायरी डालें।",
+      stNew: "नया आइटम — नाम, कीमत, मात्रा और एक्सपायरी डालें।",
+      stEditing: "सेव किया आइटम एडिट हो रहा है।",
+      warnOut: (n) => `${n} स्टॉक में नहीं है।`,
+      warnExpired: (n) => `${n} एक्सपायर्ड है।`
     }
   };
 
-  const DEFAULT_SETTINGS = {
-    name: "My Local Shop",
-    upi: "",
-    receiptFormat: "png",
-    includeQr: true
-  };
+  // Look up a string in the current language, falling back to English.
+  function tr(key, ...args) {
+    const v = i18n[currentLang]?.[key] ?? i18n.en[key];
+    return typeof v === "function" ? v(...args) : v;
+  }
 
+  const DEFAULT_SETTINGS = { name: "My Local Shop", upi: "", receiptFormat: "png", includeQr: true };
+
+  // --- 3. STATE ---
   let currentLang = localStorage.getItem("dm_lang") || "en";
+  if (!i18n[currentLang]) currentLang = "en";
   let currentTab = "bill";
-  let inventory = JSON.parse(localStorage.getItem("dm_inventory") || "{}");
-  let settings = { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem("dm_settings") || "{}") };
-  let cart = [];
+  let settings = { ...DEFAULT_SETTINGS, ...safeParse("dm_settings", {}) };
+  let inventory = {};   // { id: { id, barcode, name, price, qty, expiry } }  — barcode may be ""
+  let cart = [];        // [{ id, name, price, qty }]
   let html5QrCode = null;
   let isScanning = false;
   let lastScanCode = "";
   let lastScanTime = 0;
 
+  // Validate/clean one inventory item. `key` is the legacy barcode key if the data is old-format.
+  function normalizeItem(raw, key) {
+    if (!raw || typeof raw !== "object") return null;
+    const name = String(raw.name ?? "").trim().slice(0, 120);
+    const price = parseFloat(raw.price);
+    const qty = parseFloat(raw.qty);
+    if (!name || !Number.isFinite(price) || price < 0) return null;
+    let barcode = raw.barcode != null ? String(raw.barcode).trim() : "";
+    if (!raw.id && key && !barcode && !String(key).startsWith("itm_")) barcode = String(key).trim();
+    const id = raw.id ? String(raw.id) : (key ? String(key) : newItemId());
+    const expiry = typeof raw.expiry === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.expiry) ? raw.expiry : "";
+    return {
+      id, barcode: barcode.slice(0, 40), name,
+      price: round2(price),
+      qty: Number.isFinite(qty) && qty > 0 ? Math.round(qty * 1000) / 1000 : 0,
+      expiry
+    };
+  }
+
+  function normalizeInventoryObject(src) {
+    const out = {};
+    const entries = Array.isArray(src) ? src.map((v) => [null, v]) : Object.entries(src || {});
+    for (const [k, v] of entries) {
+      const it = normalizeItem(v, k);
+      if (it) out[it.id] = it;
+    }
+    return out;
+  }
+
+  function saveInventory() { localStorage.setItem("dm_inventory", JSON.stringify(inventory)); }
+  function saveSettingsToStorage() { localStorage.setItem("dm_settings", JSON.stringify(settings)); }
+
+  const findByBarcode = (code) => Object.values(inventory).find((i) => i.barcode && i.barcode === code);
+
+  // --- 4. AUDIO & SPEECH (shared AudioContext) ---
+  let audioCtx = null;
   function beep() {
     try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const osc = ctx.createOscillator();
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const osc = audioCtx.createOscillator();
       osc.type = "sine";
-      osc.frequency.setValueAtTime(880, ctx.currentTime);
-      osc.connect(ctx.destination);
+      osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+      osc.connect(audioCtx.destination);
       osc.start();
-      osc.stop(ctx.currentTime + 0.12);
+      osc.stop(audioCtx.currentTime + 0.12);
     } catch (e) {}
   }
 
@@ -438,39 +485,26 @@
   }
 
   function setLanguage(lang) {
+    if (!i18n[lang]) lang = "en";
     currentLang = lang;
     localStorage.setItem("dm_lang", lang);
-    const t = i18n[lang];
-    document.getElementById("tabBill").innerText = t.tabBill;
-    document.getElementById("tabStock").innerText = t.tabStock;
-    document.getElementById("tabSettings").innerText = t.tabSettings;
-    document.getElementById("btnToggleCam").innerText = isScanning ? t.btnStop : t.btnStart;
-    document.getElementById("manualBarcode").placeholder = t.manualPlaceholder;
-    document.getElementById("custPhone").placeholder = t.custPhonePlaceholder;
-    document.getElementById("lblCurrentBill").innerText = t.lblCurrentBill;
-    document.getElementById("btnClearBill").innerText = t.btnClearBill;
-    document.getElementById("btnPayUpi").innerText = t.btnPayUpi;
-    document.getElementById("btnSendWa").innerText = t.btnSendWa;
-    document.getElementById("lblBillIncludeQr").innerText = t.lblBillIncludeQr;
-    document.getElementById("lblScanToPay").innerText = t.lblScanToPay;
-    document.getElementById("btnCompleteSale").innerText = t.btnCompleteSale;
-    document.getElementById("lblAddProduct").innerText = t.lblAddProduct;
-    document.getElementById("lblExpiryDate").innerText = t.lblExpiryDate;
-    document.getElementById("btnSaveItem").innerText = t.btnSaveItem;
-    document.getElementById("lblSavedStock").innerText = t.lblSavedStock;
-    document.getElementById("lblTotal").innerText = t.lblTotal;
+    document.documentElement.lang = lang;
+    document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = tr(el.dataset.i18n); });
+    document.querySelectorAll("[data-i18n-ph]").forEach((el) => { el.placeholder = tr(el.dataset.i18nPh); });
+    $("btnToggleCam").textContent = isScanning ? tr("btnStop") : tr("btnStart");
     renderBill();
     renderStock();
+    renderSearchResults();
     checkExpiryAlerts();
   }
 
-  // --- 2. BARCODE SCANNER & SMART AUTO-LOOKUP ---
+  // --- 5. SCANNER & LOOKUP ---
   async function toggleScanner() {
-    const btn = document.getElementById("btnToggleCam");
+    const btn = $("btnToggleCam");
     if (isScanning) {
-      await html5QrCode.stop();
+      try { await html5QrCode.stop(); } catch (e) {}
       isScanning = false;
-      btn.innerText = i18n[currentLang].btnStart;
+      btn.textContent = tr("btnStart");
       return;
     }
     html5QrCode = new Html5Qrcode("reader");
@@ -481,14 +515,14 @@
         (decodedText) => onBarcodeDetected(decodedText)
       );
       isScanning = true;
-      btn.innerText = i18n[currentLang].btnStop;
+      btn.textContent = tr("btnStop");
     } catch (err) {
       alert("Camera permission denied or HTTPS required: " + err);
     }
   }
 
   function handleManualEntry() {
-    const input = document.getElementById("manualBarcode");
+    const input = $("manualBarcode");
     if (input.value.trim()) {
       onBarcodeDetected(input.value.trim(), true);
       input.value = "";
@@ -496,52 +530,47 @@
   }
 
   async function triggerBarcodeLookup() {
-    const code = document.getElementById("prodBarcode").value.trim();
+    const code = $("prodBarcode").value.trim();
     if (!code) return alert("Enter or scan a barcode first.");
     await populateStockFormForBarcode(code, true);
   }
 
   async function populateStockFormForBarcode(code, announce = false) {
-    const statusEl = document.getElementById("lookupStatus");
-    const nameInput = document.getElementById("prodName");
-    const priceInput = document.getElementById("prodPrice");
-    const qtyInput = document.getElementById("prodQty");
-    const expiryInput = document.getElementById("prodExpiry");
+    const statusEl = $("lookupStatus");
+    const nameInput = $("prodName"), priceInput = $("prodPrice"),
+          qtyInput = $("prodQty"), expiryInput = $("prodExpiry");
 
-    document.getElementById("prodBarcode").value = code;
+    $("prodBarcode").value = code;
 
-    // 1. Check Shop's Saved Inventory first (Instant Offline)
-    if (inventory[code]) {
-      nameInput.value = inventory[code].name;
-      priceInput.value = inventory[code].price;
-      qtyInput.value = inventory[code].qty;
-      expiryInput.value = inventory[code].expiry || "";
-      statusEl.innerText = "Loaded existing item from shop stock (edit to update).";
+    const existing = findByBarcode(code);
+    if (existing) {
+      $("prodId").value = existing.id;
+      nameInput.value = existing.name;
+      priceInput.value = existing.price;
+      qtyInput.value = existing.qty;
+      expiryInput.value = existing.expiry || "";
+      $("btnCancelEdit").classList.remove("hidden");
+      statusEl.textContent = tr("stDone");
       if (announce) beep();
       return;
     }
 
-    nameInput.value = "";
-    priceInput.value = "";
-    qtyInput.value = "";
-    expiryInput.value = "";
+    $("prodId").value = "";
+    nameInput.value = ""; priceInput.value = ""; qtyInput.value = ""; expiryInput.value = "";
 
-    // 2. Check Built-in Offline Indian FMCG Catalog
     if (BUILTIN_CATALOG[code]) {
       nameInput.value = BUILTIN_CATALOG[code].name;
       priceInput.value = BUILTIN_CATALOG[code].price;
-      statusEl.innerText = "Auto-filled from built-in offline catalog! Enter Qty & Expiry.";
+      statusEl.textContent = tr("stBuiltin");
       if (announce) speak(`${BUILTIN_CATALOG[code].name} found`);
       return;
     }
 
-    // 3. Query Open Food Facts & Open Beauty Facts Online
-    statusEl.innerText = "Searching product database online...";
+    statusEl.textContent = tr("stSearching");
     const endpoints = [
       `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json`,
       `https://world.openbeautyfacts.org/api/v2/product/${encodeURIComponent(code)}.json`
     ];
-
     for (const url of endpoints) {
       try {
         const controller = new AbortController();
@@ -549,26 +578,23 @@
         const res = await fetch(url, { signal: controller.signal });
         clearTimeout(timer);
         if (!res.ok) continue;
-
         const data = await res.json();
         if (data.status === 1 && data.product) {
           const p = data.product;
           const brand = (p.brands || "").split(",")[0].trim();
           const title = p.product_name_en || p.product_name || "";
-          const packQty = p.quantity || "";
-          const fullName = [brand, title, packQty].filter(Boolean).join(" ").trim();
+          const fullName = [brand, title, p.quantity || ""].filter(Boolean).join(" ").trim();
           if (fullName) {
-            nameInput.value = fullName;
-            statusEl.innerText = "Auto-filled from online database! Enter Price, Qty & Expiry.";
+            nameInput.value = fullName.slice(0, 120);
+            statusEl.textContent = tr("stOnline");
             if (announce) speak(`${fullName} found`);
             return;
           }
         }
       } catch (e) {}
     }
-
-    statusEl.innerText = "New barcode — enter Name, Price, Qty & Expiry manually.";
-    if (announce) speak(i18n[currentLang].voiceNotFound);
+    statusEl.textContent = tr("stNew");
+    if (announce) speak(tr("voiceNotFound"));
   }
 
   function onBarcodeDetected(code, bypassCooldown = false) {
@@ -577,69 +603,120 @@
     lastScanCode = code;
     lastScanTime = now;
 
-    if (currentTab === "stock") {
-      populateStockFormForBarcode(code, true);
-      return;
-    }
+    if (currentTab === "stock") { populateStockFormForBarcode(code, true); return; }
 
-    const item = inventory[code];
+    const item = findByBarcode(code);
     if (!item) {
       switchTab("stock");
       populateStockFormForBarcode(code, true);
       return;
     }
+    addToCart(item.id, true);
+  }
 
-    const existing = cart.find(c => c.code === code);
-    if (existing) {
-      existing.qty += 1;
-    } else {
-      cart.push({ code, name: item.name, price: Number(item.price), qty: 1 });
+  // --- 6. SEARCH (billing tab) ---
+  function matchItems(query) {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    const terms = q.split(/\s+/);
+    return Object.values(inventory)
+      .filter((i) => {
+        const hay = (i.name + " " + i.barcode).toLowerCase();
+        return terms.every((t) => hay.includes(t));
+      })
+      .sort((a, b) => {
+        const as = a.name.toLowerCase().startsWith(q) ? 0 : 1;
+        const bs = b.name.toLowerCase().startsWith(q) ? 0 : 1;
+        return as - bs || a.name.localeCompare(b.name);
+      })
+      .slice(0, 30);
+  }
+
+  function renderSearchResults() {
+    const box = $("searchResults");
+    const q = $("itemSearch").value;
+    if (!q.trim()) { box.innerHTML = ""; return; }
+    const res = matchItems(q);
+    if (!res.length) {
+      box.innerHTML = `<p style="color:var(--muted); font-size:0.9rem;">${esc(tr("searchNone"))}</p>`;
+      return;
     }
-    speak(i18n[currentLang].voiceAdded(item.name, item.price));
+    box.innerHTML = res.map((i) => {
+      const st = getExpiryStatus(i.expiry);
+      const flag = st && st.type === "expired" ? ` · <span style="color:var(--danger)">${esc(tr("expired"))}</span>` : "";
+      return `<button type="button" class="result" data-id="${esc(i.id)}">
+        <span><strong>${esc(i.name)}</strong>
+          <small>${esc(tr("stockLbl"))}: ${esc(i.qty)}${i.barcode ? " · #" + esc(i.barcode) : ""}${flag}</small></span>
+        <strong>${esc(money(i.price))}</strong>
+      </button>`;
+    }).join("");
+  }
+
+  // --- 7. BILLING ---
+  function warnFor(item) {
+    const st = getExpiryStatus(item.expiry);
+    const msgs = [];
+    if (item.qty <= 0) msgs.push(tr("warnOut", item.name));
+    if (st && st.type === "expired") msgs.push(tr("warnExpired", item.name));
+    return msgs;
+  }
+
+  function addToCart(id, fromScan = false) {
+    const item = inventory[id];
+    if (!item) { alert("Item not found in stock."); return; }
+    const existing = cart.find((c) => c.id === id);
+    const newQty = (existing ? existing.qty : 0) + 1;
+
+    const warns = warnFor(item);
+    if (!warns.length && newQty > item.qty) warns.push(`${item.name}: only ${item.qty} in stock.`);
+    $("cartWarn").textContent = warns.join(" ");
+    if (warns.length && !fromScan) {
+      if (!confirm(warns.join("\n") + "\n\nAdd to bill anyway?")) return;
+    }
+
+    if (existing) existing.qty = newQty;
+    else cart.push({ id, name: item.name, price: Number(item.price), qty: 1 });
+    speak(tr("voiceAdded", item.name, item.price));
     renderBill();
   }
 
-  // --- 3. BILLING, UPI QR & MULTI-FORMAT (TEXT / PNG / PDF) WHATSAPP RECEIPT ---
   function renderBill() {
-    const list = document.getElementById("billList");
+    const list = $("billList");
+    $("upiCard").classList.add("hidden"); // any bill change invalidates a shown QR
     if (cart.length === 0) {
-      list.innerHTML = `<p style="color:var(--muted);">${i18n[currentLang].lblEmptyBill}</p>`;
-      document.getElementById("billTotal").innerText = "₹0";
-      document.getElementById("upiCard").classList.add("hidden");
+      list.innerHTML = `<p style="color:var(--muted);">${esc(tr("lblEmptyBill"))}</p>`;
+      $("billTotal").textContent = "₹0";
       return;
     }
-    let total = 0;
-    list.innerHTML = cart.map((item, idx) => {
-      const sub = item.price * item.qty;
-      total += sub;
-      return `
-        <div class="item-row">
-          <div>
-            <strong>${item.name}</strong><br/>
-            <span style="color:var(--muted); font-size:0.85rem;">₹${item.price} × ${item.qty}</span>
-          </div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <strong>₹${sub}</strong>
-            <button class="btn btn-danger btn-sm" onclick="removeFromCart(${idx})">−</button>
-          </div>
+    list.innerHTML = cart.map((c, idx) => `
+      <div class="item-row" data-idx="${idx}">
+        <div>
+          <strong>${esc(c.name)}</strong><br/>
+          <span style="color:var(--muted); font-size:0.85rem;">${esc(money(c.price))} × ${esc(c.qty)}</span>
         </div>
-      `;
-    }).join("");
-    document.getElementById("billTotal").innerText = `₹${total}`;
+        <div class="qty-controls">
+          <strong>${esc(money(c.price * c.qty))}</strong>
+          <button type="button" class="btn btn-danger btn-sm" data-act="dec" aria-label="Decrease quantity of ${esc(c.name)}">−</button>
+          <button type="button" class="btn btn-sm" data-act="inc" aria-label="Increase quantity of ${esc(c.name)}">+</button>
+        </div>
+      </div>`).join("");
+    $("billTotal").textContent = money(cartTotal());
   }
 
-  function removeFromCart(idx) {
-    if (cart[idx].qty > 1) cart[idx].qty -= 1;
-    else cart.splice(idx, 1);
+  function changeCartQty(idx, delta) {
+    const c = cart[idx];
+    if (!c) return;
+    if (delta > 0) { addToCart(c.id); return; }
+    if (c.qty > 1) c.qty -= 1; else cart.splice(idx, 1);
+    $("cartWarn").textContent = "";
     renderBill();
   }
 
   function clearBill() {
     cart = [];
-    const phoneInput = document.getElementById("custPhone");
-    if (phoneInput) phoneInput.value = "";
-    const hint = document.getElementById("shareHint");
-    if (hint) hint.classList.add("hidden");
+    $("custPhone").value = "";
+    $("shareHint").classList.add("hidden");
+    $("cartWarn").textContent = "";
     renderBill();
   }
 
@@ -648,45 +725,34 @@
   }
 
   function generateUpiQR() {
-    const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+    const total = cartTotal();
     if (total <= 0) return alert("Add items to the bill first.");
-    if (!settings.upi) {
-      alert("Please set your Shop UPI ID in 'Shop Setup' first.");
+    if (!UPI_RE.test(settings.upi || "")) {
+      alert("Please set a valid Shop UPI ID (like name@bank) in 'Shop Setup' first.");
       switchTab("settings");
       return;
     }
-
-    const upiUrl = buildUpiUri(total);
-    const qrContainer = document.getElementById("qrcode");
+    const qrContainer = $("qrcode");
     qrContainer.innerHTML = "";
-    new QRCode(qrContainer, { text: upiUrl, width: 200, height: 200 });
-
-    document.getElementById("qrAmountText").innerText = `₹${total.toFixed(2)}`;
-    document.getElementById("qrUpiNote").innerText = `${settings.name} (${settings.upi})`;
-    document.getElementById("upiCard").classList.remove("hidden");
-    document.getElementById("upiCard").scrollIntoView({ behavior: "smooth" });
+    new QRCode(qrContainer, { text: buildUpiUri(total), width: 200, height: 200 });
+    $("qrAmountText").textContent = `₹${total.toFixed(2)}`;
+    $("qrUpiNote").textContent = `${settings.name} (${settings.upi})`;
+    $("upiCard").classList.remove("hidden");
+    $("upiCard").scrollIntoView({ behavior: "smooth" });
   }
 
-  // Generate an off-screen QR <canvas> element for embedding into PNG/PDF receipts
   function createQrCanvasElement(upiUrl, size = 240) {
     return new Promise((resolve) => {
-      const host = document.getElementById("offscreenQr");
+      const host = $("offscreenQr");
       host.innerHTML = "";
-      new QRCode(host, {
-        text: upiUrl,
-        width: size,
-        height: size,
-        correctLevel: QRCode.CorrectLevel.M
-      });
-      // QRCode.js draws synchronously onto a <canvas> child (with <img> fallback)
+      new QRCode(host, { text: upiUrl, width: size, height: size, correctLevel: QRCode.CorrectLevel.M });
       requestAnimationFrame(() => {
         const cvs = host.querySelector("canvas");
         if (cvs) return resolve(cvs);
         const img = host.querySelector("img");
         if (img && img.complete) {
           const fallback = document.createElement("canvas");
-          fallback.width = size;
-          fallback.height = size;
+          fallback.width = size; fallback.height = size;
           fallback.getContext("2d").drawImage(img, 0, 0, size, size);
           return resolve(fallback);
         }
@@ -695,58 +761,44 @@
     });
   }
 
-  // Word-wrap helper for HTML5 Canvas
   function wrapCanvasText(ctx, text, maxWidth) {
     const words = String(text).split(/\s+/);
     const lines = [];
     let current = "";
     for (const w of words) {
       const test = current ? `${current} ${w}` : w;
-      if (ctx.measureText(test).width <= maxWidth) {
-        current = test;
-      } else {
-        if (current) lines.push(current);
-        current = w;
-      }
+      if (ctx.measureText(test).width <= maxWidth) current = test;
+      else { if (current) lines.push(current); current = w; }
     }
     if (current) lines.push(current);
     return lines.length ? lines : [""];
   }
 
-  // Render crisp high-DPI receipt onto an HTML5 Canvas (supports English, Bengali, Hindi, ₹ & QR)
   async function renderReceiptCanvas(includeQr) {
-    const t = i18n[currentLang];
-    const total = cart.reduce((sum, item) => sum + Number(item.price) * Number(item.qty), 0);
-    const canEmbedQr = Boolean(includeQr && settings.upi && total > 0);
+    const t = (k) => tr(k);
+    const total = cartTotal();
+    const canEmbedQr = Boolean(includeQr && UPI_RE.test(settings.upi || "") && total > 0);
     const qrCanvas = canEmbedQr ? await createQrCanvasElement(buildUpiUri(total), 230) : null;
 
-    const width = 640;
-    const pad = 36;
-    const contentW = width - pad * 2;
-    const scale = 2; // 2x DPI for sharp QR scanning
+    const width = 640, pad = 36, contentW = width - pad * 2, scale = 2;
 
-    // Measure dynamic height first
     const probe = document.createElement("canvas").getContext("2d");
     probe.font = "600 22px system-ui, -apple-system, sans-serif";
     let itemBlockHeight = 0;
     const preparedRows = cart.map((item, idx) => {
-      const label = `${idx + 1}. ${item.name}`;
-      const wrapped = wrapCanvasText(probe, label, 350);
+      const wrapped = wrapCanvasText(probe, `${idx + 1}. ${item.name}`, 350);
       const rowH = Math.max(54, wrapped.length * 28 + 26);
       itemBlockHeight += rowH;
       return {
         wrapped,
-        subLabel: `${item.qty} × ₹${Number(item.price).toFixed(0)}`,
-        amount: `₹${(Number(item.price) * Number(item.qty)).toFixed(2)}`,
+        subLabel: `${item.qty} × ${money(item.price)}`,
+        amount: `₹${(Math.round(item.price * 100) * item.qty / 100).toFixed(2)}`,
         rowH
       };
     });
 
-    const headerH = 165;
-    const tableHdrH = 44;
-    const totalBlockH = 92;
-    const qrBlockH = qrCanvas ? 335 : 0;
-    const footerH = 74;
+    const headerH = 165, tableHdrH = 44, totalBlockH = 92;
+    const qrBlockH = qrCanvas ? 335 : 0, footerH = 74;
     const totalHeight = headerH + tableHdrH + itemBlockHeight + totalBlockH + qrBlockH + footerH;
 
     const canvas = document.createElement("canvas");
@@ -755,53 +807,43 @@
     const ctx = canvas.getContext("2d");
     ctx.scale(scale, scale);
 
-    // Background & outer card border
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, width, totalHeight);
-    ctx.strokeStyle = "#cbd5e1";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 2;
     ctx.strokeRect(10, 10, width - 20, totalHeight - 20);
 
-    // Top teal header band
     ctx.fillStyle = "#0f766e";
     ctx.fillRect(10, 10, width - 20, 112);
 
-    ctx.fillStyle = "#ffffff";
-    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffffff"; ctx.textAlign = "center";
     ctx.font = "800 30px system-ui, -apple-system, sans-serif";
     ctx.fillText(settings.name || "My Local Shop", width / 2, 58);
 
     ctx.font = "600 17px system-ui, -apple-system, sans-serif";
     ctx.fillStyle = "#ccfbf1";
-    ctx.fillText(t.receiptTitle, width / 2, 92);
+    ctx.fillText(t("receiptTitle"), width / 2, 92);
 
-    // Date & Timestamp row
     const nowStr = new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
     ctx.fillStyle = "#475569";
     ctx.font = "500 17px system-ui, -apple-system, sans-serif";
     ctx.fillText(nowStr, width / 2, 148);
 
     let y = headerH;
-
-    // Table header bar
     ctx.fillStyle = "#f1f5f9";
     ctx.fillRect(pad, y, contentW, tableHdrH);
     ctx.fillStyle = "#334155";
     ctx.font = "700 17px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText(t.receiptItemHdr, pad + 10, y + 28);
+    ctx.fillText(t("receiptItemHdr"), pad + 10, y + 28);
     ctx.textAlign = "right";
-    ctx.fillText(t.receiptAmtHdr, width - pad - 10, y + 28);
+    ctx.fillText(t("receiptAmtHdr"), width - pad - 10, y + 28);
     y += tableHdrH;
 
-    // Item rows
     for (const row of preparedRows) {
       ctx.fillStyle = "#0f172a";
       ctx.font = "600 21px system-ui, -apple-system, sans-serif";
       ctx.textAlign = "left";
-      row.wrapped.forEach((line, i) => {
-        ctx.fillText(line, pad + 10, y + 28 + i * 26);
-      });
+      row.wrapped.forEach((line, i) => ctx.fillText(line, pad + 10, y + 28 + i * 26));
 
       ctx.fillStyle = "#64748b";
       ctx.font = "500 17px system-ui, -apple-system, sans-serif";
@@ -813,46 +855,35 @@
       ctx.fillText(row.amount, width - pad - 10, y + 32);
 
       y += row.rowH;
-      ctx.strokeStyle = "#e2e8f0";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(pad, y);
-      ctx.lineTo(width - pad, y);
-      ctx.stroke();
+      ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(width - pad, y); ctx.stroke();
     }
 
-    // Grand Total box
     y += 14;
     ctx.fillStyle = "#f0fdfa";
     ctx.fillRect(pad, y, contentW, 62);
-    ctx.strokeStyle = "#99f6e4";
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#99f6e4"; ctx.lineWidth = 1.5;
     ctx.strokeRect(pad, y, contentW, 62);
 
     ctx.fillStyle = "#0f766e";
     ctx.font = "800 22px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText(t.receiptTotalLbl, pad + 16, y + 39);
-
+    ctx.fillText(t("receiptTotalLbl"), pad + 16, y + 39);
     ctx.font = "800 28px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "right";
     ctx.fillText(`₹${total.toFixed(2)}`, width - pad - 16, y + 41);
     y += totalBlockH;
 
-    // Embedded UPI Payment QR Section
     if (qrCanvas) {
       ctx.fillStyle = "#0f172a";
       ctx.font = "700 19px system-ui, -apple-system, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(t.receiptScanPay, width / 2, y + 14);
+      ctx.fillText(t("receiptScanPay"), width / 2, y + 14);
 
-      const qrSize = 220;
-      const qrX = (width - qrSize) / 2;
-      const qrY = y + 28;
+      const qrSize = 220, qrX = (width - qrSize) / 2, qrY = y + 28;
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(qrX - 10, qrY - 10, qrSize + 20, qrSize + 20);
-      ctx.strokeStyle = "#cbd5e1";
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1.5;
       ctx.strokeRect(qrX - 10, qrY - 10, qrSize + 20, qrSize + 20);
       ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
 
@@ -862,62 +893,41 @@
       y += qrBlockH;
     }
 
-    // Footer thank you note
     ctx.fillStyle = "#64748b";
     ctx.font = "600 17px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(t.receiptThanks, width / 2, y + 24);
+    ctx.fillText(t("receiptThanks"), width / 2, y + 24);
     ctx.font = "500 14px system-ui, -apple-system, sans-serif";
     ctx.fillText("Generated by DokanMate", width / 2, y + 48);
 
     return { canvas, total };
   }
 
-  // Build a valid single-page binary PDF embedding the high-DPI JPEG receipt image (zero external PDF libs needed)
+  // Single-page PDF embedding the JPEG receipt (no external libs). All PDF structure text is ASCII.
   function buildPdfBlobFromCanvas(canvas) {
-    const jpegDataUrl = canvas.toDataURL("image/jpeg", 0.92);
-    const base64 = jpegDataUrl.split(",")[1];
+    const base64 = canvas.toDataURL("image/jpeg", 0.92).split(",")[1];
     const binStr = atob(base64);
     const imgBytes = new Uint8Array(binStr.length);
     for (let i = 0; i < binStr.length; i++) imgBytes[i] = binStr.charCodeAt(i);
 
-    // Map pixel dimensions to PDF points (72 pt/inch, scaled nicely to ~420pt wide receipt)
     const ptW = 420;
     const ptH = Math.round((canvas.height / canvas.width) * ptW);
-
     const enc = new TextEncoder();
-    const parts = [];
-    const offsets = [0];
+    const parts = [], offsets = [0];
     let byteLen = 0;
-
-    function pushStr(s) {
-      const b = enc.encode(s);
-      parts.push(b);
-      byteLen += b.length;
-    }
-    function pushBytes(b) {
-      parts.push(b);
-      byteLen += b.length;
-    }
+    const pushStr = (s) => { const b = enc.encode(s); parts.push(b); byteLen += b.length; };
+    const pushBytes = (b) => { parts.push(b); byteLen += b.length; };
 
     pushStr("%PDF-1.4\n");
-
-    // 1: Catalog
     offsets.push(byteLen);
     pushStr("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
-
-    // 2: Pages
     offsets.push(byteLen);
     pushStr("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
-
-    // 3: Page
     offsets.push(byteLen);
     pushStr(
       `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${ptW} ${ptH}] ` +
       `/Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`
     );
-
-    // 4: Image XObject (DCTDecode JPEG)
     offsets.push(byteLen);
     pushStr(
       `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} ` +
@@ -926,56 +936,33 @@
     pushBytes(imgBytes);
     pushStr("\nendstream\nendobj\n");
 
-    // 5: Content stream placing image across full page
     const contentStream = `q\n${ptW} 0 0 ${ptH} 0 0 cm\n/Im0 Do\nQ\n`;
     offsets.push(byteLen);
     pushStr(`5 0 obj\n<< /Length ${contentStream.length} >>\nstream\n${contentStream}endstream\nendobj\n`);
 
-    // Cross-reference table
     const xrefStart = byteLen;
     pushStr(`xref\n0 ${offsets.length}\n`);
     pushStr("0000000000 65535 f \n");
-    for (let i = 1; i < offsets.length; i++) {
-      pushStr(String(offsets[i]).padStart(10, "0") + " 00000 n \n");
-    }
-
-    pushStr(
-      `trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`
-    );
-
+    for (let i = 1; i < offsets.length; i++) pushStr(String(offsets[i]).padStart(10, "0") + " 00000 n \n");
+    pushStr(`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`);
     return new Blob(parts, { type: "application/pdf" });
   }
 
-  function formatWhatsAppReceipt() {
-    const now = new Date().toLocaleString("en-IN", {
-      dateStyle: "medium",
-      timeStyle: "short"
-    });
-    const lines = [
-      `*${settings.name || "Local Shop"}*`,
-      `Receipt • ${now}`,
-      `----------------------------`
-    ];
-
-    let total = 0;
+  function formatWhatsAppReceipt(includeQr) {
+    const now = new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+    const lines = [`*${settings.name || "Local Shop"}*`, `Receipt • ${now}`, `----------------------------`];
     cart.forEach((item, idx) => {
-      const qty = Number(item.qty);
-      const price = Number(item.price);
-      const sub = qty * price;
-      total += sub;
-      lines.push(`${idx + 1}. ${item.name} (${qty} × ₹${price}) = *₹${sub}*`);
+      const sub = Math.round(item.price * 100) * item.qty / 100;
+      lines.push(`${idx + 1}. ${item.name} (${item.qty} × ${money(item.price)}) = *${money(sub)}*`);
     });
-
+    const total = cartTotal();
     lines.push(`----------------------------`);
-    lines.push(`*Total: ₹${total}*`);
-    if (settings.upi) {
-      lines.push(`UPI: \`${settings.upi}\``);
-      if (document.getElementById("billIncludeQr").checked) {
-        lines.push(`Pay via UPI: ${buildUpiUri(total)}`);
-      }
+    lines.push(`*Total: ${money(total)}*`);
+    // Plain text (WhatsApp does not make upi:// links clickable)
+    if (includeQr && UPI_RE.test(settings.upi || "")) {
+      lines.push(`Pay ${money(total)} via any UPI app to: \`${settings.upi}\``);
     }
     lines.push(`Thank you for shopping with us!`);
-
     return { text: lines.join("\n"), total };
   }
 
@@ -995,61 +982,46 @@
   }
 
   async function sendBillOnWhatsApp() {
-    if (!cart || cart.length === 0) {
-      alert("Add items to the bill before sending on WhatsApp.");
-      return;
-    }
+    if (!cart.length) { alert("Add items to the bill before sending on WhatsApp."); return; }
 
-    const format = document.getElementById("billReceiptFormat").value || "png";
-    const includeQr = document.getElementById("billIncludeQr").checked;
-    const phoneInput = document.getElementById("custPhone");
-    const rawPhone = phoneInput ? phoneInput.value.trim() : "";
+    const format = $("billReceiptFormat").value || "png";
+    let includeQr = $("billIncludeQr").checked;
+    const rawPhone = $("custPhone").value.trim();
     const phone = normalizeIndianWhatsAppNumber(rawPhone);
-    const hintEl = document.getElementById("shareHint");
+    const hintEl = $("shareHint");
 
-    if (includeQr && !settings.upi && format !== "text") {
-      const goSetup = confirm(
-        "No Shop UPI ID is saved yet, so the payment QR code cannot be added.\n\n" +
-        "Click OK to send the receipt without a QR code, or Cancel to set your UPI ID in Shop Setup."
+    if (includeQr && !UPI_RE.test(settings.upi || "")) {
+      const sendWithoutQr = confirm(
+        "No valid Shop UPI ID is saved yet, so the payment QR / UPI details cannot be added.\n\n" +
+        "Click OK to send the receipt without them, or Cancel to set your UPI ID in Shop Setup."
       );
-      if (!goSetup) {
-        switchTab("settings");
-        return;
-      }
+      if (!sendWithoutQr) { switchTab("settings"); return; }
+      includeQr = false;
     }
 
-    // 1. Plain Text Mode (Direct wa.me chat link)
     if (format === "text") {
-      const { text } = formatWhatsAppReceipt();
-      const encodedText = encodeURIComponent(text);
-      const waUrl = phone
-        ? `https://wa.me/${phone}?text=${encodedText}`
-        : `https://wa.me/?text=${encodedText}`;
+      const { text } = formatWhatsAppReceipt(includeQr);
+      const encoded = encodeURIComponent(text);
+      const waUrl = phone ? `https://wa.me/${phone}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
       window.open(waUrl, "_blank", "noopener,noreferrer");
       return;
     }
 
-    // 2. PNG or PDF Mode (Render receipt + optional UPI QR, then share via Web Share API)
     const { canvas, total } = await renderReceiptCanvas(includeQr);
     const stamp = new Date().toISOString().slice(0, 10);
     let blob, filename, mimeType;
-
     if (format === "pdf") {
       blob = buildPdfBlobFromCanvas(canvas);
-      filename = `receipt-${stamp}.pdf`;
-      mimeType = "application/pdf";
+      filename = `receipt-${stamp}.pdf`; mimeType = "application/pdf";
     } else {
       blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-      filename = `receipt-${stamp}.png`;
-      mimeType = "image/png";
+      filename = `receipt-${stamp}.png`; mimeType = "image/png";
     }
-
     const file = new File([blob], filename, { type: mimeType });
 
-    // Copy phone number if entered so shopkeeper can paste/search immediately in WhatsApp share sheet
     if (rawPhone && navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(rawPhone).catch(() => {});
-      hintEl.innerText = `Copied ${rawPhone} — select WhatsApp in the share menu and pick the customer.`;
+      hintEl.textContent = `Images/PDFs can't be sent to a number directly. Copied ${rawPhone} — pick WhatsApp in the share menu, then paste it in the search box to choose the customer.`;
       hintEl.classList.remove("hidden");
     } else {
       hintEl.classList.add("hidden");
@@ -1064,183 +1036,219 @@
         });
         return;
       } catch (err) {
-        if (err && err.name === "AbortError") return; // User closed share sheet
+        if (err && err.name === "AbortError") return;
       }
     }
-
-    // Fallback for desktop browsers that do not support file sharing via navigator.share
     triggerFileDownload(blob, filename);
     alert(`Downloaded ${filename}. Attach it in WhatsApp to send to the customer.`);
   }
 
   function completeSale() {
-    cart.forEach(c => {
-      if (inventory[c.code]) {
-        inventory[c.code].qty = Math.max(0, Number(inventory[c.code].qty) - c.qty);
-      }
+    if (!cart.length) return alert("The bill is empty.");
+    const problems = [];
+    cart.forEach((c) => {
+      const it = inventory[c.id];
+      if (!it) { problems.push(`${c.name}: no longer in stock list`); return; }
+      if (c.qty > it.qty) problems.push(`${c.name}: sold ${c.qty}, only ${it.qty} was in stock`);
+      it.qty = Math.max(0, Math.round((Number(it.qty) - c.qty) * 1000) / 1000);
     });
-    localStorage.setItem("dm_inventory", JSON.stringify(inventory));
+    saveInventory();
     clearBill();
     renderStock();
+    renderSearchResults();
     checkExpiryAlerts();
+    if (problems.length) alert("Sale completed. Please check stock:\n\n" + problems.join("\n"));
   }
 
-  // --- 4. INVENTORY, DUPLICATE GUARD & 7-DAY EXPIRY TRACKER ---
-  function findSimilarExistingItem(newName, currentCode) {
-    const normalize = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  // --- 8. INVENTORY ---
+  function findSimilarExistingItem(newName, currentId) {
+    const normalize = (s) => s.toLowerCase().replace(/[^a-z0-9\u0980-\u09FF\u0900-\u097F]/g, "");
     const target = normalize(newName);
     if (target.length < 4) return null;
-
-    for (const [code, item] of Object.entries(inventory)) {
-      if (code === currentCode) continue;
-      const existing = normalize(item.name);
-      if (existing === target || existing.includes(target) || target.includes(existing)) {
-        return { code, name: item.name };
-      }
+    for (const item of Object.values(inventory)) {
+      if (item.id === currentId) continue;
+      if (normalize(item.name) === target) return item;
     }
     return null;
   }
 
+  function resetProductForm() {
+    ["prodId", "prodBarcode", "prodName", "prodPrice", "prodQty", "prodExpiry"].forEach((id) => { $(id).value = ""; });
+    $("lookupStatus").textContent = "";
+    $("btnCancelEdit").classList.add("hidden");
+  }
+
   function saveProduct() {
-    const code = document.getElementById("prodBarcode").value.trim();
-    const name = document.getElementById("prodName").value.trim();
-    const price = parseFloat(document.getElementById("prodPrice").value);
-    const qty = parseInt(document.getElementById("prodQty").value || "0", 10);
-    const expiry = document.getElementById("prodExpiry").value;
+    let id = $("prodId").value;
+    const barcode = $("prodBarcode").value.trim();
+    const name = $("prodName").value.trim();
+    const price = parseFloat($("prodPrice").value);
+    const qty = parseFloat($("prodQty").value || "0");
+    const expiry = $("prodExpiry").value;
 
-    if (!code || !name || isNaN(price)) return alert("Barcode, Name, and Price are required.");
+    if (!name || isNaN(price) || price < 0) return alert("Name and a valid Price are required. Barcode is optional.");
+    if (isNaN(qty) || qty < 0) return alert("Stock quantity must be 0 or more.");
 
-    const dup = findSimilarExistingItem(name, code);
-    if (dup) {
-      const proceed = confirm(
-        `Similar item "${dup.name}" already exists under barcode #${dup.code}.\n\n` +
-        `Click OK to save this as a separate pack/barcode, or Cancel to go back and edit the existing item.`
-      );
-      if (!proceed) {
-        editItem(dup.code);
-        return;
+    if (barcode) {
+      const holder = findByBarcode(barcode);
+      if (holder && holder.id !== id) {
+        if (!id) id = holder.id; // same barcode typed again: update that item
+        else return alert(`Barcode ${barcode} already belongs to "${holder.name}".`);
       }
     }
 
-    inventory[code] = { name, price, qty, expiry };
-    localStorage.setItem("dm_inventory", JSON.stringify(inventory));
+    const dup = findSimilarExistingItem(name, id);
+    if (dup) {
+      const proceed = confirm(
+        `An item named "${dup.name}" already exists${dup.barcode ? ` (barcode #${dup.barcode})` : " (no barcode)"}.\n\n` +
+        `Click OK to save this as a separate item, or Cancel to go back and edit the existing one.`
+      );
+      if (!proceed) { editItem(dup.id); return; }
+    }
 
-    document.getElementById("prodBarcode").value = "";
-    document.getElementById("prodName").value = "";
-    document.getElementById("prodPrice").value = "";
-    document.getElementById("prodQty").value = "";
-    document.getElementById("prodExpiry").value = "";
-    document.getElementById("lookupStatus").innerText = "";
+    if (!id) id = newItemId();
+    const item = normalizeItem({ id, barcode, name, price, qty, expiry });
+    if (!item) return alert("Could not save this item. Please check the details.");
+    inventory[id] = item;
+    saveInventory();
 
-    speak(i18n[currentLang].voiceSaved);
+    resetProductForm();
+    speak(tr("voiceSaved"));
     renderStock();
+    renderSearchResults();
     checkExpiryAlerts();
   }
 
   function getExpiryStatus(expiryStr) {
     if (!expiryStr) return null;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const exp = new Date(expiryStr);
-    const diffDays = Math.ceil((exp - today) / (1000 * 60 * 60 * 24));
-    if (diffDays < 0) return { type: "expired", label: "EXPIRED", cls: "badge-exp" };
-    if (diffDays <= 7) return { type: "soon", label: `Expires in ${diffDays}d`, cls: "badge-warn" };
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const diffDays = Math.ceil((parseLocalDate(expiryStr) - today) / 86400000);
+    if (diffDays < 0) return { type: "expired", label: tr("expired"), cls: "badge-exp" };
+    if (diffDays <= 7) return { type: "soon", label: tr("expiresIn", diffDays), cls: "badge-warn" };
     return { type: "ok", label: expiryStr, cls: "badge-ok" };
   }
 
   function renderStock() {
-    const list = document.getElementById("stockList");
-    const keys = Object.keys(inventory);
-    if (keys.length === 0) {
-      list.innerHTML = `<p style="color:var(--muted);">No items saved yet.</p>`;
+    const list = $("stockList");
+    const q = ($("stockFilter").value || "").trim().toLowerCase();
+    let items = Object.values(inventory);
+    if (q) items = items.filter((i) => (i.name + " " + i.barcode).toLowerCase().includes(q));
+    if (!items.length) {
+      list.innerHTML = `<p style="color:var(--muted);">${esc(tr("noItems"))}</p>`;
       return;
     }
-    list.innerHTML = keys.map(code => {
-      const item = inventory[code];
+    items.sort((a, b) => a.name.localeCompare(b.name));
+    list.innerHTML = items.map((item) => {
       const status = getExpiryStatus(item.expiry);
-      const badge = status ? `<span class="badge ${status.cls}">${status.label}</span>` : "";
+      const badge = status ? `<span class="badge ${status.cls}">${esc(status.label)}</span>` : "";
+      const codeTag = item.barcode
+        ? `#${esc(item.barcode)}`
+        : `<span class="badge badge-none">${esc(tr("noBarcode"))}</span>`;
       return `
-        <div class="item-row">
+        <div class="item-row" data-id="${esc(item.id)}">
           <div>
-            <strong>${item.name}</strong> ${badge}<br/>
-            <span style="color:var(--muted); font-size:0.85rem;">₹${item.price} • Stock: ${item.qty} • #${code}</span>
+            <strong>${esc(item.name)}</strong> ${badge}<br/>
+            <span style="color:var(--muted); font-size:0.85rem;">${esc(money(item.price))} • ${esc(tr("stockLbl"))}: ${esc(item.qty)} • ${codeTag}</span>
           </div>
-          <button class="btn btn-secondary btn-sm" onclick="editItem('${code}')">Edit</button>
-        </div>
-      `;
+          <div class="qty-controls">
+            <button type="button" class="btn btn-secondary btn-sm" data-act="edit">${esc(tr("edit"))}</button>
+            ${item.barcode ? "" : `<button type="button" class="btn btn-sm" data-act="barcode">${esc(tr("addBarcode"))}</button>`}
+            <button type="button" class="btn btn-danger btn-sm" data-act="delete" aria-label="${esc(tr("del"))} ${esc(item.name)}">✕</button>
+          </div>
+        </div>`;
     }).join("");
   }
 
-  function editItem(code) {
-    const item = inventory[code];
-    document.getElementById("prodBarcode").value = code;
-    document.getElementById("prodName").value = item.name;
-    document.getElementById("prodPrice").value = item.price;
-    document.getElementById("prodQty").value = item.qty;
-    document.getElementById("prodExpiry").value = item.expiry || "";
-    document.getElementById("lookupStatus").innerText = "Editing existing saved item.";
+  function editItem(id) {
+    const item = inventory[id];
+    if (!item) return;
+    switchTab("stock");
+    $("prodId").value = item.id;
+    $("prodBarcode").value = item.barcode || "";
+    $("prodName").value = item.name;
+    $("prodPrice").value = item.price;
+    $("prodQty").value = item.qty;
+    $("prodExpiry").value = item.expiry || "";
+    $("lookupStatus").textContent = tr("stEditing");
+    $("btnCancelEdit").classList.remove("hidden");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function checkExpiryAlerts() {
-    const keys = Object.keys(inventory);
-    let expiringCount = 0;
-    keys.forEach(k => {
-      const st = getExpiryStatus(inventory[k].expiry);
-      if (st && (st.type === "expired" || st.type === "soon")) expiringCount++;
-    });
-    const banner = document.getElementById("expiryAlert");
-    if (expiringCount > 0) {
-      banner.innerText = i18n[currentLang].voiceExpiryWarn(expiringCount);
-      banner.classList.remove("hidden");
-    } else {
-      banner.classList.add("hidden");
-    }
+  function attachBarcodeTo(id) {
+    const item = inventory[id];
+    if (!item) return;
+    const code = (prompt(`Enter or type the barcode for "${item.name}":`) || "").trim();
+    if (!code) return;
+    const holder = findByBarcode(code);
+    if (holder && holder.id !== id) return alert(`That barcode already belongs to "${holder.name}".`);
+    item.barcode = code.slice(0, 40);
+    saveInventory();
+    renderStock();
+    renderSearchResults();
   }
 
-  // --- 5. NAVIGATION, SETTINGS & BACKUP/RESTORE ---
+  function deleteItem(id) {
+    const item = inventory[id];
+    if (!item) return;
+    if (!confirm(`Delete "${item.name}" from inventory?`)) return;
+    delete inventory[id];
+    cart = cart.filter((c) => c.id !== id);
+    saveInventory();
+    renderBill(); renderStock(); renderSearchResults(); checkExpiryAlerts();
+  }
+
+  function checkExpiryAlerts() {
+    let count = 0;
+    Object.values(inventory).forEach((i) => {
+      const st = getExpiryStatus(i.expiry);
+      if (st && (st.type === "expired" || st.type === "soon")) count++;
+    });
+    const banner = $("expiryAlert");
+    if (count > 0) { banner.textContent = tr("voiceExpiryWarn", count); banner.classList.remove("hidden"); }
+    else banner.classList.add("hidden");
+  }
+
+  // --- 9. NAVIGATION, SETTINGS, BACKUP ---
   function switchTab(tab) {
     currentTab = tab;
-    ["bill", "stock", "settings"].forEach(t => {
-      document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab);
+    ["bill", "stock", "settings"].forEach((t) => $(`view-${t}`).classList.toggle("hidden", t !== tab));
+    document.querySelectorAll(".tab").forEach((el) => {
+      const on = el.dataset.tab === tab;
+      el.classList.toggle("active", on);
+      el.setAttribute("aria-selected", on ? "true" : "false");
     });
-    document.querySelectorAll(".tab").forEach((el, i) => {
-      el.classList.toggle("active", ["bill", "stock", "settings"][i] === tab);
-    });
-    document.getElementById("scannerCard").classList.toggle("hidden", tab === "settings");
-    document.getElementById("totalBar").classList.toggle("hidden", tab !== "bill");
+    $("scannerCard").classList.toggle("hidden", tab === "settings");
+    $("totalBar").classList.toggle("hidden", tab !== "bill");
   }
 
   function syncReceiptFormat(val) {
     settings.receiptFormat = val;
-    document.getElementById("defaultReceiptFormat").value = val;
-    localStorage.setItem("dm_settings", JSON.stringify(settings));
+    $("defaultReceiptFormat").value = val;
+    saveSettingsToStorage();
   }
 
   function syncIncludeQr(checked) {
     settings.includeQr = checked;
-    document.getElementById("defaultIncludeQr").checked = checked;
-    localStorage.setItem("dm_settings", JSON.stringify(settings));
+    $("defaultIncludeQr").checked = checked;
+    saveSettingsToStorage();
   }
 
   function saveSettings() {
-    settings.name = document.getElementById("shopName").value.trim() || "My Local Shop";
-    settings.upi = document.getElementById("shopUpi").value.trim();
-    settings.receiptFormat = document.getElementById("defaultReceiptFormat").value || "png";
-    settings.includeQr = document.getElementById("defaultIncludeQr").checked;
-    localStorage.setItem("dm_settings", JSON.stringify(settings));
-
-    document.getElementById("billReceiptFormat").value = settings.receiptFormat;
-    document.getElementById("billIncludeQr").checked = settings.includeQr;
+    const upi = $("shopUpi").value.trim();
+    if (upi && !UPI_RE.test(upi)) return alert("That UPI ID doesn't look valid. Use the format name@bank.");
+    settings.name = $("shopName").value.trim().slice(0, 60) || "My Local Shop";
+    settings.upi = upi;
+    settings.receiptFormat = $("defaultReceiptFormat").value || "png";
+    settings.includeQr = $("defaultIncludeQr").checked;
+    saveSettingsToStorage();
+    $("billReceiptFormat").value = settings.receiptFormat;
+    $("billIncludeQr").checked = settings.includeQr;
     alert("Shop settings saved!");
   }
 
   function exportData() {
-    const blob = new Blob([JSON.stringify({ inventory, settings }, null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `dokanmate-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
+    const blob = new Blob([JSON.stringify({ inventory: Object.values(inventory), settings }, null, 2)], { type: "application/json" });
+    triggerFileDownload(blob, `dokanmate-backup-${new Date().toISOString().slice(0, 10)}.json`);
   }
 
   function importData(event) {
@@ -1250,20 +1258,46 @@
     reader.onload = (e) => {
       try {
         const parsed = JSON.parse(e.target.result);
-        if (parsed.inventory && typeof parsed.inventory === "object") {
-          inventory = { ...inventory, ...parsed.inventory };
-          localStorage.setItem("dm_inventory", JSON.stringify(inventory));
+        if (!parsed || typeof parsed !== "object") throw new Error("Not a DokanMate backup.");
+
+        const incoming = normalizeInventoryObject(parsed.inventory);
+        const count = Object.keys(incoming).length;
+
+        if (count) {
+          if (!confirm(`Found ${count} valid item(s). Import them?`)) { event.target.value = ""; return; }
+          const replace = confirm("Replace ALL current inventory with these items?\n\nOK = Replace everything\nCancel = Merge (keep current items, update matching barcodes)");
+          if (replace) {
+            inventory = incoming;
+            cart = [];
+          } else {
+            for (const it of Object.values(incoming)) {
+              const match = it.barcode ? findByBarcode(it.barcode) : inventory[it.id];
+              if (match) inventory[match.id] = { ...it, id: match.id };
+              else inventory[it.id] = it;
+            }
+          }
+          saveInventory();
         }
-        if (parsed.settings && typeof parsed.settings === "object") {
-          settings = { ...DEFAULT_SETTINGS, ...settings, ...parsed.settings };
-          localStorage.setItem("dm_settings", JSON.stringify(settings));
+
+        const s = parsed.settings;
+        if (s && typeof s === "object") {
+          if (typeof s.name === "string") settings.name = s.name.slice(0, 60) || settings.name;
+          if (["png", "pdf", "text"].includes(s.receiptFormat)) settings.receiptFormat = s.receiptFormat;
+          if (typeof s.includeQr === "boolean") settings.includeQr = s.includeQr;
+          // Payment destination is only changed with explicit confirmation (fraud protection).
+          if (typeof s.upi === "string" && s.upi && s.upi !== settings.upi && UPI_RE.test(s.upi)) {
+            if (confirm(`This file wants to change your payment UPI ID to:\n\n${s.upi}\n\nCurrent: ${settings.upi || "(none)"}\n\nOnly accept if this is YOUR UPI ID. Change it?`)) {
+              settings.upi = s.upi;
+            }
+          }
+          saveSettingsToStorage();
           applySettingsToUI();
         }
-        renderStock();
-        checkExpiryAlerts();
-        alert("Backup / catalog imported successfully!");
+
+        renderBill(); renderStock(); renderSearchResults(); checkExpiryAlerts();
+        alert("Backup / catalog imported!");
       } catch (err) {
-        alert("Invalid JSON file: " + err.message);
+        alert("Invalid backup file: " + err.message);
       }
       event.target.value = "";
     };
@@ -1271,24 +1305,87 @@
   }
 
   function applySettingsToUI() {
-    document.getElementById("shopName").value = settings.name || "";
-    document.getElementById("shopUpi").value = settings.upi || "";
-    document.getElementById("defaultReceiptFormat").value = settings.receiptFormat || "png";
-    document.getElementById("defaultIncludeQr").checked = settings.includeQr !== false;
-    document.getElementById("billReceiptFormat").value = settings.receiptFormat || "png";
-    document.getElementById("billIncludeQr").checked = settings.includeQr !== false;
+    $("shopName").value = settings.name || "";
+    $("shopUpi").value = settings.upi || "";
+    $("defaultReceiptFormat").value = settings.receiptFormat || "png";
+    $("defaultIncludeQr").checked = settings.includeQr !== false;
+    $("billReceiptFormat").value = settings.receiptFormat || "png";
+    $("billIncludeQr").checked = settings.includeQr !== false;
   }
 
-  // --- 6. INITIALIZATION & SERVICE WORKER REGISTRATION ---
-  document.getElementById("langSelect").value = currentLang;
+  function updateHeaderOffset() {
+    document.documentElement.style.setProperty("--hdr", $("appHeader").offsetHeight + "px");
+  }
+
+  // --- 10. EVENT WIRING ---
+  document.querySelectorAll(".tab").forEach((el) => el.addEventListener("click", () => switchTab(el.dataset.tab)));
+  $("langSelect").addEventListener("change", (e) => setLanguage(e.target.value));
+  $("btnToggleCam").addEventListener("click", toggleScanner);
+  $("btnManualOk").addEventListener("click", handleManualEntry);
+  $("manualBarcode").addEventListener("keydown", (e) => { if (e.key === "Enter") handleManualEntry(); });
+  $("btnLookup").addEventListener("click", triggerBarcodeLookup);
+  $("btnSaveItem").addEventListener("click", saveProduct);
+  $("btnCancelEdit").addEventListener("click", resetProductForm);
+  $("btnClearBill").addEventListener("click", clearBill);
+  $("btnPayUpi").addEventListener("click", generateUpiQR);
+  $("btnQuickPay").addEventListener("click", generateUpiQR);
+  $("btnSendWa").addEventListener("click", sendBillOnWhatsApp);
+  $("btnQuickWa").addEventListener("click", sendBillOnWhatsApp);
+  $("btnCompleteSale").addEventListener("click", completeSale);
+  $("billReceiptFormat").addEventListener("change", (e) => syncReceiptFormat(e.target.value));
+  $("billIncludeQr").addEventListener("change", (e) => syncIncludeQr(e.target.checked));
+  $("btnSaveSettings").addEventListener("click", saveSettings);
+  $("btnExport").addEventListener("click", exportData);
+  $("btnImport").addEventListener("click", () => $("importFile").click());
+  $("importFile").addEventListener("change", importData);
+
+  $("itemSearch").addEventListener("input", renderSearchResults);
+  $("itemSearch").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      const first = matchItems(e.target.value)[0];
+      if (first) { addToCart(first.id); e.target.value = ""; renderSearchResults(); }
+    }
+  });
+  $("searchResults").addEventListener("click", (e) => {
+    const btn = e.target.closest(".result");
+    if (!btn) return;
+    addToCart(btn.dataset.id);
+    $("itemSearch").value = "";
+    renderSearchResults();
+    $("itemSearch").focus();
+  });
+
+  $("billList").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-act]");
+    if (!btn) return;
+    const idx = Number(btn.closest("[data-idx]").dataset.idx);
+    changeCartQty(idx, btn.dataset.act === "inc" ? 1 : -1);
+  });
+
+  $("stockFilter").addEventListener("input", renderStock);
+  $("stockList").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-act]");
+    if (!btn) return;
+    const id = btn.closest("[data-id]").dataset.id;
+    if (btn.dataset.act === "edit") editItem(id);
+    else if (btn.dataset.act === "barcode") attachBarcodeTo(id);
+    else if (btn.dataset.act === "delete") deleteItem(id);
+  });
+
+  window.addEventListener("resize", updateHeaderOffset);
+
+  // --- 11. INITIALIZATION ---
+  inventory = normalizeInventoryObject(safeParse("dm_inventory", {}));
+  saveInventory(); // persist migrated structure (legacy barcode keys keep working)
+  $("langSelect").value = currentLang;
   applySettingsToUI();
+  updateHeaderOffset();
   setLanguage(currentLang);
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js").catch((err) => {
-        console.warn("Service Worker registration failed:", err);
-      });
+      navigator.serviceWorker.register("./sw.js").catch((err) => console.warn("Service Worker registration failed:", err));
     });
   }
 </script>
