@@ -1,59 +1,55 @@
-const CACHE_NAME = "dokanmate-v2";
-
-const CORE_ASSETS = [
-  "./",
-  "./index.html",
-  "./manifest.json",
-  "./icon-192.png",
-  "./icon-512.png",
+const CACHE_NAME = "dokanmate-v3"; // bump on every release
+const CORE_ASSETS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
+const CDN_ASSETS = [
   "https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js",
   "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"
 ];
+const API_HOST = /(^|\.)openfoodfacts\.org$|(^|\.)openbeautyfacts\.org$/;
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(CORE_ASSETS);
-    })
-  );
-  self.skipWaiting();
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    // Each file is cached on its own, so one failure can't break the install.
+    await Promise.allSettled([...CORE_ASSETS, ...CDN_ASSETS].map((u) => cache.add(u)));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
-      )
-    )
-  );
-  self.clients.claim();
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) if (key !== CACHE_NAME) await caches.delete(key);
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
 
-  const url = new URL(event.request.url);
-  if (url.hostname.includes("wa.me") || url.protocol === "upi:") return;
+  // Product lookups are never cached.
+  if (API_HOST.test(url.hostname)) {
+    event.respondWith(fetch(req).catch(() =>
+      new Response(JSON.stringify({ status: 0, error: "offline" }), { status: 503, headers: { "Content-Type": "application/json" } })));
+    return;
+  }
 
-  event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      const networkFetch = fetch(event.request)
-        .then((networkResponse) => {
-          if (
-            networkResponse &&
-            (networkResponse.status === 200 || networkResponse.type === "opaque")
-          ) {
-            const clone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return networkResponse;
-        })
-        .catch(() => cachedResponse);
+  // Page loads: network first, fall back to the cached app.
+  if (req.mode === "navigate") {
+    event.respondWith(
+      fetch(req)
+        .then((res) => { const copy = res.clone(); caches.open(CACHE_NAME).then((c) => c.put("./index.html", copy)); return res; })
+        .catch(() => caches.match("./index.html"))
+    );
+    return;
+  }
 
-      return cachedResponse || networkFetch;
-    })
-  );
+  // Everything else: stale-while-revalidate.
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(req);
+    const network = fetch(req).then((res) => { if (res.ok) cache.put(req, res.clone()); return res; }).catch(() => undefined);
+    if (cached) { event.waitUntil(network); return cached; }
+    return (await network) || new Response("Offline", { status: 503 });
+  })());
 });
