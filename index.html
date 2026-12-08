@@ -304,13 +304,11 @@
     ? (c.qty < 1 ? `${Math.round(c.qty * 1000)} g` : `${round3(c.qty)} kg`)
     : String(c.qty);
 
-  // Rate applied to a cart line.
   // Pieces: the item price. Weight: small rate below 1 kg, bulk rate from 1 kg up.
   const unitRate = (c) => isKg(c)
     ? (c.qty < 1 ? Number(c.price) : Number(c.priceBulk || c.price))
     : Number(c.price);
 
-  // Line total, rounded to paise.
   const lineTotal = (c) => round2(unitRate(c) * c.qty);
 
   // Bill total: sum of paise-rounded line totals, so it always matches the printed lines.
@@ -344,7 +342,7 @@
       lblAddProduct: "Add / Update Item", lblExpiryDate: "Expiry Date:", btnSaveItem: "Save Item",
       btnCancelEdit: "Cancel Edit", lblSavedStock: "Saved Inventory", lblTotal: "Total:",
       barcodePh: "Barcode (optional)", namePh: "Product Name (e.g., Loose Rice, Biscuit 100g)",
-      pricePh: "Price (₹)", qtyPh: "Stock Qty",
+      pricePh: "Your selling price (₹)", qtyPh: "Stock Qty",
       lblShopDetails: "Shop UPI & Receipt Settings", lblDefaultFormat: "Default WhatsApp Bill Format:",
       lblDefaultIncludeQr: "Embed dynamic UPI payment QR on PNG/PDF receipts",
       btnSaveSettings: "Save Settings", lblBackup: "Offline Data Backup & Starter Catalog",
@@ -383,7 +381,7 @@
       lblAddProduct: "নতুন পণ্য যোগ / আপডেট", lblExpiryDate: "মেয়াদ শেষের তারিখ (Expiry):", btnSaveItem: "সেভ করুন",
       btnCancelEdit: "সম্পাদনা বাতিল", lblSavedStock: "দোকানের স্টক", lblTotal: "মোট:",
       barcodePh: "বারকোড (ঐচ্ছিক)", namePh: "পণ্যের নাম (যেমন: খোলা চাল, বিস্কুট 100g)",
-      pricePh: "দাম (₹)", qtyPh: "স্টকের পরিমাণ",
+      pricePh: "আপনার বিক্রয় দাম (₹)", qtyPh: "স্টকের পরিমাণ",
       lblShopDetails: "দোকানের UPI ও রসিদ সেটিংস", lblDefaultFormat: "ডিফল্ট WhatsApp বিলের ধরন:",
       lblDefaultIncludeQr: "PNG/PDF রসিদে UPI পেমেন্ট QR যোগ করুন",
       btnSaveSettings: "সেটিংস সেভ করুন", lblBackup: "অফলাইন ব্যাকআপ ও স্টার্টার ক্যাটালগ",
@@ -422,7 +420,7 @@
       lblAddProduct: "नया आइटम जोड़ें / बदलें", lblExpiryDate: "एक्सपायरी तारीख:", btnSaveItem: "सेव करें",
       btnCancelEdit: "एडिट रद्द करें", lblSavedStock: "दुकान का स्टॉक", lblTotal: "कुल:",
       barcodePh: "बारकोड (वैकल्पिक)", namePh: "प्रोडक्ट का नाम (जैसे: खुला चावल, बिस्कुट 100g)",
-      pricePh: "कीमत (₹)", qtyPh: "स्टॉक मात्रा",
+      pricePh: "आपकी बिक्री कीमत (₹)", qtyPh: "स्टॉक मात्रा",
       lblShopDetails: "दुकान UPI और रसीद सेटिंग्स", lblDefaultFormat: "डिफ़ॉल्ट WhatsApp बिल फ़ॉर्मेट:",
       lblDefaultIncludeQr: "PNG/PDF रसीद में UPI पेमेंट QR जोड़ें",
       btnSaveSettings: "सेटिंग्स सेव करें", lblBackup: "ऑफ़लाइन बैकअप और स्टार्टर कैटलॉग",
@@ -534,6 +532,7 @@
     window.speechSynthesis.speak(utter);
   }
 
+  
   // Stock form: show the per-kg bulk field only for weight items.
   function updateUnitUI() {
     const kg = $("prodUnit").value === "kg";
@@ -597,8 +596,8 @@
 
   async function populateStockFormForBarcode(code, announce = false) {
     const statusEl = $("lookupStatus");
-    const nameInput = $$("prodName"), priceInput = $$("prodPrice"), qtyInput = $("prodQty"),
-          expiryInput = $$("prodExpiry"), mrpInput = $$("prodMrp");
+    const nameInput = $("prodName"), priceInput = $("prodPrice"), qtyInput = $("prodQty"),
+          expiryInput = $("prodExpiry"), mrpInput = $("prodMrp");
     $("prodBarcode").value = code;
 
     const existing = findByBarcode(code);
@@ -606,7 +605,7 @@
 
     $("prodId").value = "";
     nameInput.value = ""; priceInput.value = ""; qtyInput.value = ""; expiryInput.value = "";
-    mrpInput.value = ""; $$("prodPriceBulk").value = ""; $$("prodUnit").value = "pc"; updateUnitUI();
+    mrpInput.value = ""; $("prodPriceBulk").value = ""; $("prodUnit").value = "pc"; updateUnitUI();
 
     // MRP is filled automatically when known; the selling price is always typed by the shop.
     const askSelling = (src) => {
@@ -705,8 +704,8 @@
       const flag = st && st.type === "expired" ? ` · <span style="color:var(--danger)">${esc(tr("expired"))}</span>` : "";
       return `<button type="button" class="result" data-id="${esc(i.id)}">
         <span><strong>${esc(i.name)}</strong>
-          <small>$${esc(tr("stockLbl"))}: $${esc(i.qty)}$${i.unit === "kg" ? " kg" : ""}$${i.barcode ? " · #" + esc(i.barcode) : ""}${flag}</small></span>
-        <strong>$${esc(money(i.price))}$${i.unit === "kg" ? "/kg" : ""}</strong>
+          <small>${esc(tr("stockLbl"))}: ${esc(i.qty)}${i.unit === "kg" ? " kg" : ""}${i.barcode ? " · #" + esc(i.barcode) : ""}${flag}</small></span>
+        <strong>${esc(money(i.price))}${i.unit === "kg" ? "/kg" : ""}</strong>
       </button>`;
     }).join("");
   }
@@ -738,18 +737,33 @@
     if (!warns.length && newQty > item.qty)
       warns.push(`${item.name}: only ${item.unit === "kg" ? item.qty + " kg" : item.qty} in stock.`);
     $("cartWarn").textContent = warns.join(" ");
+    if (warns.length && fromScan) speak(warns.join(". "));
     if (warns.length && !fromScan && !confirm(warns.join("\n") + "\n\nAdd to bill anyway?")) return;
 
     if (existing) existing.qty = newQty;
     else cart.push({ id, name: item.name, unit: item.unit || "pc", price: Number(item.price),
                      priceBulk: Number(item.priceBulk || 0), qty: add });
-    speak(tr("voiceAdded", item.name, item.price));
+    if (!(warns.length && fromScan)) {
+      speak(tr("voiceAdded", item.name + (item.unit === "kg" ? " per kg" : ""), item.price));
+    }
     renderBill();
+  }
+
+  // Keep open-bill lines in sync with current Stock prices and names.
+  function refreshCartPrices() {
+    cart.forEach((c) => {
+      const it = inventory[c.id];
+      if (!it || (it.unit || "pc") !== c.unit) return;
+      c.price = Number(it.price);
+      c.priceBulk = Number(it.priceBulk || 0);
+      c.name = it.name;
+    });
   }
 
   function renderBill() {
     const list = $("billList");
     $("upiCard").classList.add("hidden"); // any bill change invalidates a shown QR
+    refreshCartPrices();
     if (!cart.length) {
       list.innerHTML = `<p style="color:var(--muted);">${esc(tr("lblEmptyBill"))}</p>`;
       $("billTotal").textContent = "₹0";
@@ -764,8 +778,8 @@
            <button type="button" class="btn btn-sm" data-act="inc" aria-label="Increase quantity of ${esc(c.name)}">+</button>`;
       return `<div class="item-row" data-idx="${idx}">
         <div><strong>${esc(c.name)}</strong><br/>
-          <span style="color:var(--muted); font-size:0.85rem;">$${esc(fmtQty(c))} × $${esc(money(unitRate(c)))}${kg ? "/kg" : ""}</span></div>
-        <div class="qty-controls"><strong>$${esc(money(lineTotal(c)))}</strong>$${controls}</div>
+          <span style="color:var(--muted); font-size:0.85rem;">${esc(fmtQty(c))} × ${esc(money(unitRate(c)))}${kg ? "/kg" : ""}</span></div>
+        <div class="qty-controls"><strong>${esc(money(lineTotal(c)))}</strong>${controls}</div>
       </div>`;
     }).join("");
     $("billTotal").textContent = money(cartTotal());
@@ -1195,7 +1209,7 @@
     saveInventory();
     resetProductForm();
     speak(tr("voiceSaved"));
-    renderStock(); renderSearchResults(); checkExpiryAlerts();
+    renderStock(); renderSearchResults(); checkExpiryAlerts(); renderBill();
   }
 
   function getExpiryStatus(expiryStr) {
@@ -1475,4 +1489,3 @@
 </script>
 </body>
 </html>
-
