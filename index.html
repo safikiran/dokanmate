@@ -114,7 +114,6 @@
 
   <!-- TAB 1: BILLING -->
   <div id="view-bill">
-    <!-- Searchable item picker (works for items with or without barcode) -->
     <div class="card">
       <input type="search" id="itemSearch" style="width:100%;" autocomplete="off"
              data-i18n-ph="searchPlaceholder" placeholder="Search item by name or barcode..." aria-label="Search items" />
@@ -170,10 +169,22 @@
         <button class="btn btn-secondary btn-sm" id="btnLookup">Auto-Fill</button>
       </div>
       <input type="text" id="prodName" maxlength="120" data-i18n-ph="namePh" placeholder="Product Name (e.g., Loose Rice, Biscuit 100g)" style="width:100%; margin-bottom:8px;" aria-label="Product name" />
+
       <div class="row">
-        <input type="number" id="prodPrice" min="0" step="0.01" data-i18n-ph="pricePh" placeholder="Price (₹)" aria-label="Price" />
+        <select id="prodUnit" aria-label="Sold by">
+          <option value="pc">Sold per piece / pack</option>
+          <option value="kg">Sold by weight (price per kg)</option>
+        </select>
+        <input type="number" id="prodMrp" min="0" step="0.01" placeholder="MRP ₹ (optional)" aria-label="MRP" />
+      </div>
+      <div class="row">
+        <input type="number" id="prodPrice" min="0" step="0.01" aria-label="Selling price" />
+        <input type="number" id="prodPriceBulk" class="hidden" min="0" step="0.01" aria-label="Rate per kg for 1 kg and above" />
+      </div>
+      <div class="row">
         <input type="number" id="prodQty" min="0" step="any" data-i18n-ph="qtyPh" placeholder="Stock Qty" aria-label="Stock quantity" />
       </div>
+
       <div style="margin-top:8px;">
         <label style="font-size:0.85rem; color:var(--muted);" id="lblExpiryDate" for="prodExpiry" data-i18n="lblExpiryDate">Expiry Date:</label>
         <input type="date" id="prodExpiry" style="width:100%; margin-top:4px;" />
@@ -270,12 +281,46 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+  const round3 = (n) => Math.round((Number(n) + Number.EPSILON) * 1000) / 1000;
   const money = (n) => { const v = round2(n); return "₹" + (Number.isInteger(v) ? v : v.toFixed(2)); };
   const UPI_RE = /^[\w.\-]{2,}@[a-zA-Z]{2,}$/;
   const parseLocalDate = (s) => new Date(s + "T00:00:00");
   const newItemId = () => "itm_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  const cartTotal = () => round2(cart.reduce((s, c) => s + Math.round(c.price * 100) * c.qty, 0) / 100);
   const $ = (id) => document.getElementById(id);
+
+  // ---- Weight + piece billing ----
+  // Weight input: a plain number is read as grams. Also accepts "250g", "750 gm", "1.5kg".
+  function parseWeight(s) {
+    const m = String(s || "").trim().toLowerCase().match(/^(\d*\.?\d+)\s*(kgs?|g|gms?|grams?)?$/);
+    if (!m) return 0;
+    const v = parseFloat(m[1]);
+    return round3(m[2] && m[2].startsWith("k") ? v : v / 1000);
+  }
+
+  const isKg = (c) => c.unit === "kg";
+
+  // Quantity text: "250 g", "1.5 kg" for weight items; plain number for pieces.
+  const fmtQty = (c) => isKg(c)
+    ? (c.qty < 1 ? `${Math.round(c.qty * 1000)} g` : `${round3(c.qty)} kg`)
+    : String(c.qty);
+
+  // Rate applied to a cart line.
+  // Pieces: the item price. Weight: small rate below 1 kg, bulk rate from 1 kg up.
+  const unitRate = (c) => isKg(c)
+    ? (c.qty < 1 ? Number(c.price) : Number(c.priceBulk || c.price))
+    : Number(c.price);
+
+  // Line total, rounded to paise.
+  const lineTotal = (c) => round2(unitRate(c) * c.qty);
+
+  // Bill total: sum of paise-rounded line totals, so it always matches the printed lines.
+  const cartTotal = () =>
+    round2(cart.reduce((s, c) => s + Math.round(lineTotal(c) * 100), 0) / 100);
+
+  // Price label for stock lists.
+  const priceLabel = (i) => i.unit === "kg"
+    ? `${money(i.price)}/kg (&lt;1kg) · ${money(i.priceBulk || i.price)}/kg (1kg+)`
+    : money(i.price);
 
   function safeParse(key, fallback) {
     try {
@@ -317,10 +362,10 @@
       voiceSaved: "Item saved",
       voiceExpiryWarn: (count) => `Warning: ${count} items expired or expiring within 7 days.`,
       stDone: "Loaded existing item from shop stock (edit to update).",
-      stBuiltin: "Auto-filled from built-in offline catalog! Enter Qty & Expiry.",
+      stBuiltin: "Auto-filled from built-in offline catalog! Enter Selling Price, Qty & Expiry.",
       stSearching: "Searching product database online...",
-      stOnline: "Auto-filled from online database! Enter Price, Qty & Expiry.",
-      stNew: "New item — enter Name, Price, Qty & Expiry manually.",
+      stOnline: "Auto-filled from online database! Enter Selling Price, Qty & Expiry.",
+      stNew: "New item — enter Name, MRP, Selling Price, Qty & Expiry manually.",
       stEditing: "Editing existing saved item.",
       warnOut: (n) => `${n} is out of stock.`,
       warnExpired: (n) => `${n} is EXPIRED.`
@@ -356,10 +401,10 @@
       voiceSaved: "পণ্য সেভ হয়েছে",
       voiceExpiryWarn: (count) => `সতর্কতা: ${count}টি পণ্যের মেয়াদ শেষ বা ৭ দিনের মধ্যে শেষ হবে।`,
       stDone: "স্টক থেকে পণ্য লোড হয়েছে (আপডেট করতে এডিট করুন)।",
-      stBuiltin: "অফলাইন ক্যাটালগ থেকে পূরণ হয়েছে! পরিমাণ ও মেয়াদ দিন।",
+      stBuiltin: "অফলাইন ক্যাটালগ থেকে পূরণ হয়েছে! বিক্রয় দাম, পরিমাণ ও মেয়াদ দিন।",
       stSearching: "অনলাইনে পণ্য খোঁজা হচ্ছে...",
-      stOnline: "অনলাইন ডেটাবেস থেকে পূরণ হয়েছে! দাম, পরিমাণ ও মেয়াদ দিন।",
-      stNew: "নতুন পণ্য — নাম, দাম, পরিমাণ ও মেয়াদ লিখুন।",
+      stOnline: "অনলাইন ডেটাবেস থেকে পূরণ হয়েছে! বিক্রয় দাম, পরিমাণ ও মেয়াদ দিন।",
+      stNew: "নতুন পণ্য — নাম, MRP, বিক্রয় দাম, পরিমাণ ও মেয়াদ লিখুন।",
       stEditing: "সেভ করা পণ্য এডিট করা হচ্ছে।",
       warnOut: (n) => `${n} স্টকে নেই।`,
       warnExpired: (n) => `${n} মেয়াদোত্তীর্ণ।`
@@ -395,10 +440,10 @@
       voiceSaved: "आइटम सेव हो गया",
       voiceExpiryWarn: (count) => `चेतावनी: ${count} आइटम एक्सपायर हैं या 7 दिनों में होने वाले हैं।`,
       stDone: "स्टॉक से आइटम लोड हुआ (बदलने के लिए एडिट करें)।",
-      stBuiltin: "ऑफ़लाइन कैटलॉग से भर गया! मात्रा और एक्सपायरी डालें।",
+      stBuiltin: "ऑफ़लाइन कैटलॉग से भर गया! बिक्री कीमत, मात्रा और एक्सपायरी डालें।",
       stSearching: "ऑनलाइन प्रोडक्ट खोजा जा रहा है...",
-      stOnline: "ऑनलाइन डेटाबेस से भर गया! कीमत, मात्रा और एक्सपायरी डालें।",
-      stNew: "नया आइटम — नाम, कीमत, मात्रा और एक्सपायरी डालें।",
+      stOnline: "ऑनलाइन डेटाबेस से भर गया! बिक्री कीमत, मात्रा और एक्सपायरी डालें।",
+      stNew: "नया आइटम — नाम, MRP, बिक्री कीमत, मात्रा और एक्सपायरी डालें।",
       stEditing: "सेव किया आइटम एडिट हो रहा है।",
       warnOut: (n) => `${n} स्टॉक में नहीं है।`,
       warnExpired: (n) => `${n} एक्सपायर्ड है।`
@@ -418,8 +463,8 @@
   if (!i18n[currentLang]) currentLang = "en";
   let currentTab = "bill";
   let settings = { ...DEFAULT_SETTINGS, ...safeParse("dm_settings", {}) };
-  let inventory = {};   // { id: { id, barcode, name, price, qty, expiry } }  — barcode may be ""
-  let cart = [];        // [{ id, name, price, qty }]
+  let inventory = {};   // { id: { id, barcode, name, unit, price, priceBulk, mrp, qty, expiry } }
+  let cart = [];        // [{ id, name, unit, price, priceBulk, qty }]
   let html5QrCode = null;
   let isScanning = false;
   let lastScanCode = "";
@@ -436,10 +481,15 @@
     if (!raw.id && key && !barcode && !String(key).startsWith("itm_")) barcode = String(key).trim();
     const id = raw.id ? String(raw.id) : (key ? String(key) : newItemId());
     const expiry = typeof raw.expiry === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.expiry) ? raw.expiry : "";
+    const unit = raw.unit === "kg" ? "kg" : "pc";
+    const mrp = parseFloat(raw.mrp);
+    const pb = parseFloat(raw.priceBulk);
     return {
-      id, barcode: barcode.slice(0, 40), name,
+      id, barcode: barcode.slice(0, 40), name, unit,
       price: round2(price),
-      qty: Number.isFinite(qty) && qty > 0 ? Math.round(qty * 1000) / 1000 : 0,
+      mrp: Number.isFinite(mrp) && mrp > 0 ? round2(mrp) : 0,
+      priceBulk: unit === "kg" ? (Number.isFinite(pb) && pb > 0 ? round2(pb) : round2(price)) : 0,
+      qty: Number.isFinite(qty) && qty > 0 ? round3(qty) : 0,
       expiry
     };
   }
@@ -484,6 +534,15 @@
     window.speechSynthesis.speak(utter);
   }
 
+  // Stock form: show the per-kg bulk field only for weight items.
+  function updateUnitUI() {
+    const kg = $("prodUnit").value === "kg";
+    $("prodPriceBulk").classList.toggle("hidden", !kg);
+    $("prodPrice").placeholder = kg ? "Rate per kg, below 1 kg (₹)" : tr("pricePh");
+    $("prodPriceBulk").placeholder = "Rate per kg, 1 kg and above (₹)";
+    $("prodQty").placeholder = kg ? "Stock in kg (e.g. 25.5)" : tr("qtyPh");
+  }
+
   function setLanguage(lang) {
     if (!i18n[lang]) lang = "en";
     currentLang = lang;
@@ -492,6 +551,7 @@
     document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = tr(el.dataset.i18n); });
     document.querySelectorAll("[data-i18n-ph]").forEach((el) => { el.placeholder = tr(el.dataset.i18nPh); });
     $("btnToggleCam").textContent = isScanning ? tr("btnStop") : tr("btnStart");
+    updateUnitUI();
     renderBill();
     renderStock();
     renderSearchResults();
@@ -537,31 +597,29 @@
 
   async function populateStockFormForBarcode(code, announce = false) {
     const statusEl = $("lookupStatus");
-    const nameInput = $("prodName"), priceInput = $("prodPrice"),
-          qtyInput = $("prodQty"), expiryInput = $("prodExpiry");
-
+    const nameInput = $$("prodName"), priceInput = $$("prodPrice"), qtyInput = $("prodQty"),
+          expiryInput = $$("prodExpiry"), mrpInput = $$("prodMrp");
     $("prodBarcode").value = code;
 
     const existing = findByBarcode(code);
-    if (existing) {
-      $("prodId").value = existing.id;
-      nameInput.value = existing.name;
-      priceInput.value = existing.price;
-      qtyInput.value = existing.qty;
-      expiryInput.value = existing.expiry || "";
-      $("btnCancelEdit").classList.remove("hidden");
-      statusEl.textContent = tr("stDone");
-      if (announce) beep();
-      return;
-    }
+    if (existing) { editItem(existing.id); statusEl.textContent = tr("stDone"); if (announce) beep(); return; }
 
     $("prodId").value = "";
     nameInput.value = ""; priceInput.value = ""; qtyInput.value = ""; expiryInput.value = "";
+    mrpInput.value = ""; $$("prodPriceBulk").value = ""; $$("prodUnit").value = "pc"; updateUnitUI();
+
+    // MRP is filled automatically when known; the selling price is always typed by the shop.
+    const askSelling = (src) => {
+      statusEl.textContent = mrpInput.value
+        ? `${src} MRP ₹${mrpInput.value} filled. Now enter YOUR selling price, qty and expiry.`
+        : `${src} MRP not found. Enter MRP (from the pack) and your selling price.`;
+      (mrpInput.value ? priceInput : mrpInput).focus();
+    };
 
     if (BUILTIN_CATALOG[code]) {
       nameInput.value = BUILTIN_CATALOG[code].name;
-      priceInput.value = BUILTIN_CATALOG[code].price;
-      statusEl.textContent = tr("stBuiltin");
+      mrpInput.value = BUILTIN_CATALOG[code].price; // catalog price treated as MRP; verify on the pack
+      askSelling("Offline catalog:");
       if (announce) speak(`${BUILTIN_CATALOG[code].name} found`);
       return;
     }
@@ -586,7 +644,7 @@
           const fullName = [brand, title, p.quantity || ""].filter(Boolean).join(" ").trim();
           if (fullName) {
             nameInput.value = fullName.slice(0, 120);
-            statusEl.textContent = tr("stOnline");
+            askSelling("Online database:"); // MRP is almost never available online
             if (announce) speak(`${fullName} found`);
             return;
           }
@@ -594,6 +652,7 @@
       } catch (e) {}
     }
     statusEl.textContent = tr("stNew");
+    nameInput.focus();
     if (announce) speak(tr("voiceNotFound"));
   }
 
@@ -646,8 +705,8 @@
       const flag = st && st.type === "expired" ? ` · <span style="color:var(--danger)">${esc(tr("expired"))}</span>` : "";
       return `<button type="button" class="result" data-id="${esc(i.id)}">
         <span><strong>${esc(i.name)}</strong>
-          <small>${esc(tr("stockLbl"))}: ${esc(i.qty)}${i.barcode ? " · #" + esc(i.barcode) : ""}${flag}</small></span>
-        <strong>${esc(money(i.price))}</strong>
+          <small>$${esc(tr("stockLbl"))}: $${esc(i.qty)}$${i.unit === "kg" ? " kg" : ""}$${i.barcode ? " · #" + esc(i.barcode) : ""}${flag}</small></span>
+        <strong>$${esc(money(i.price))}$${i.unit === "kg" ? "/kg" : ""}</strong>
       </button>`;
     }).join("");
   }
@@ -664,18 +723,26 @@
   function addToCart(id, fromScan = false) {
     const item = inventory[id];
     if (!item) { alert("Item not found in stock."); return; }
-    const existing = cart.find((c) => c.id === id);
-    const newQty = (existing ? existing.qty : 0) + 1;
 
-    const warns = warnFor(item);
-    if (!warns.length && newQty > item.qty) warns.push(`${item.name}: only ${item.qty} in stock.`);
-    $("cartWarn").textContent = warns.join(" ");
-    if (warns.length && !fromScan) {
-      if (!confirm(warns.join("\n") + "\n\nAdd to bill anyway?")) return;
+    let add = 1;
+    if (item.unit === "kg") {
+      const raw = prompt(`Weight of "${item.name}"?\nExamples: 250 (= 250 g), 750g, 1.5kg`);
+      if (raw === null) return;
+      add = parseWeight(raw);
+      if (!add) { alert("Enter a valid weight, like 250g or 1.5kg."); return; }
     }
 
+    const existing = cart.find((c) => c.id === id);
+    const newQty = round3((existing ? existing.qty : 0) + add);
+    const warns = warnFor(item);
+    if (!warns.length && newQty > item.qty)
+      warns.push(`${item.name}: only ${item.unit === "kg" ? item.qty + " kg" : item.qty} in stock.`);
+    $("cartWarn").textContent = warns.join(" ");
+    if (warns.length && !fromScan && !confirm(warns.join("\n") + "\n\nAdd to bill anyway?")) return;
+
     if (existing) existing.qty = newQty;
-    else cart.push({ id, name: item.name, price: Number(item.price), qty: 1 });
+    else cart.push({ id, name: item.name, unit: item.unit || "pc", price: Number(item.price),
+                     priceBulk: Number(item.priceBulk || 0), qty: add });
     speak(tr("voiceAdded", item.name, item.price));
     renderBill();
   }
@@ -683,31 +750,39 @@
   function renderBill() {
     const list = $("billList");
     $("upiCard").classList.add("hidden"); // any bill change invalidates a shown QR
-    if (cart.length === 0) {
+    if (!cart.length) {
       list.innerHTML = `<p style="color:var(--muted);">${esc(tr("lblEmptyBill"))}</p>`;
       $("billTotal").textContent = "₹0";
       return;
     }
-    list.innerHTML = cart.map((c, idx) => `
-      <div class="item-row" data-idx="${idx}">
-        <div>
-          <strong>${esc(c.name)}</strong><br/>
-          <span style="color:var(--muted); font-size:0.85rem;">${esc(money(c.price))} × ${esc(c.qty)}</span>
-        </div>
-        <div class="qty-controls">
-          <strong>${esc(money(c.price * c.qty))}</strong>
-          <button type="button" class="btn btn-danger btn-sm" data-act="dec" aria-label="Decrease quantity of ${esc(c.name)}">−</button>
-          <button type="button" class="btn btn-sm" data-act="inc" aria-label="Increase quantity of ${esc(c.name)}">+</button>
-        </div>
-      </div>`).join("");
+    list.innerHTML = cart.map((c, idx) => {
+      const kg = isKg(c);
+      const controls = kg
+        ? `<button type="button" class="btn btn-secondary btn-sm" data-act="weight" aria-label="Change weight of ${esc(c.name)}">⚖</button>
+           <button type="button" class="btn btn-danger btn-sm" data-act="remove" aria-label="Remove ${esc(c.name)}">✕</button>`
+        : `<button type="button" class="btn btn-danger btn-sm" data-act="dec" aria-label="Decrease quantity of ${esc(c.name)}">−</button>
+           <button type="button" class="btn btn-sm" data-act="inc" aria-label="Increase quantity of ${esc(c.name)}">+</button>`;
+      return `<div class="item-row" data-idx="${idx}">
+        <div><strong>${esc(c.name)}</strong><br/>
+          <span style="color:var(--muted); font-size:0.85rem;">$${esc(fmtQty(c))} × $${esc(money(unitRate(c)))}${kg ? "/kg" : ""}</span></div>
+        <div class="qty-controls"><strong>$${esc(money(lineTotal(c)))}</strong>$${controls}</div>
+      </div>`;
+    }).join("");
     $("billTotal").textContent = money(cartTotal());
   }
 
-  function changeCartQty(idx, delta) {
+  function changeCartQty(idx, act) {
     const c = cart[idx];
     if (!c) return;
-    if (delta > 0) { addToCart(c.id); return; }
-    if (c.qty > 1) c.qty -= 1; else cart.splice(idx, 1);
+    if (act === "inc") { addToCart(c.id); return; }
+    if (act === "weight") {
+      const w = parseWeight(prompt(`New total weight for "${c.name}" (e.g. 500g, 2kg):`, fmtQty(c).replace(" ", "")));
+      if (w) c.qty = w;
+    } else if (act === "remove" || c.qty <= 1) {
+      cart.splice(idx, 1);
+    } else {
+      c.qty -= 1;
+    }
     $("cartWarn").textContent = "";
     renderBill();
   }
@@ -791,8 +866,8 @@
       itemBlockHeight += rowH;
       return {
         wrapped,
-        subLabel: `${item.qty} × ${money(item.price)}`,
-        amount: `₹${(Math.round(item.price * 100) * item.qty / 100).toFixed(2)}`,
+        subLabel: `${fmtQty(item)} × ${money(unitRate(item))}${item.unit === "kg" ? "/kg" : ""}`,
+        amount: `₹${lineTotal(item).toFixed(2)}`,
         rowH
       };
     });
@@ -952,8 +1027,7 @@
     const now = new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
     const lines = [`*${settings.name || "Local Shop"}*`, `Receipt • ${now}`, `----------------------------`];
     cart.forEach((item, idx) => {
-      const sub = Math.round(item.price * 100) * item.qty / 100;
-      lines.push(`${idx + 1}. ${item.name} (${item.qty} × ${money(item.price)}) = *${money(sub)}*`);
+      lines.push(`${idx + 1}. ${item.name} (${fmtQty(item)} × ${money(unitRate(item))}${item.unit === "kg" ? "/kg" : ""}) = *${money(lineTotal(item))}*`);
     });
     const total = cartTotal();
     lines.push(`----------------------------`);
@@ -1049,8 +1123,8 @@
     cart.forEach((c) => {
       const it = inventory[c.id];
       if (!it) { problems.push(`${c.name}: no longer in stock list`); return; }
-      if (c.qty > it.qty) problems.push(`${c.name}: sold ${c.qty}, only ${it.qty} was in stock`);
-      it.qty = Math.max(0, Math.round((Number(it.qty) - c.qty) * 1000) / 1000);
+      if (c.qty > it.qty) problems.push(`${c.name}: sold ${fmtQty(c)}, only ${it.qty}${isKg(it) ? " kg" : ""} was in stock`);
+      it.qty = Math.max(0, round3(Number(it.qty) - c.qty));
     });
     saveInventory();
     clearBill();
@@ -1073,7 +1147,9 @@
   }
 
   function resetProductForm() {
-    ["prodId", "prodBarcode", "prodName", "prodPrice", "prodQty", "prodExpiry"].forEach((id) => { $(id).value = ""; });
+    ["prodId", "prodBarcode", "prodName", "prodPrice", "prodPriceBulk", "prodMrp", "prodQty", "prodExpiry"]
+      .forEach((id) => { $(id).value = ""; });
+    $("prodUnit").value = "pc"; updateUnitUI();
     $("lookupStatus").textContent = "";
     $("btnCancelEdit").classList.add("hidden");
   }
@@ -1082,41 +1158,44 @@
     let id = $("prodId").value;
     const barcode = $("prodBarcode").value.trim();
     const name = $("prodName").value.trim();
+    const unit = $("prodUnit").value === "kg" ? "kg" : "pc";
     const price = parseFloat($("prodPrice").value);
+    const mrp = parseFloat($("prodMrp").value || "0");
+    let priceBulk = parseFloat($("prodPriceBulk").value);
     const qty = parseFloat($("prodQty").value || "0");
     const expiry = $("prodExpiry").value;
 
-    if (!name || isNaN(price) || price < 0) return alert("Name and a valid Price are required. Barcode is optional.");
+    if (!name || isNaN(price) || price < 0) return alert("Name and your selling price are required. Barcode is optional.");
     if (isNaN(qty) || qty < 0) return alert("Stock quantity must be 0 or more.");
+    if (unit === "kg" && (isNaN(priceBulk) || priceBulk <= 0)) priceBulk = price;
+
+    if (mrp > 0) {
+      const top = unit === "kg" ? Math.max(price, priceBulk) : price;
+      if (top > mrp && !confirm(`Selling price ₹${top} is higher than MRP ₹${mrp}. Selling above MRP is not allowed. Save anyway?`)) return;
+    }
 
     if (barcode) {
       const holder = findByBarcode(barcode);
       if (holder && holder.id !== id) {
-        if (!id) id = holder.id; // same barcode typed again: update that item
+        if (!id) id = holder.id;
         else return alert(`Barcode ${barcode} already belongs to "${holder.name}".`);
       }
     }
 
     const dup = findSimilarExistingItem(name, id);
     if (dup) {
-      const proceed = confirm(
-        `An item named "${dup.name}" already exists${dup.barcode ? ` (barcode #${dup.barcode})` : " (no barcode)"}.\n\n` +
-        `Click OK to save this as a separate item, or Cancel to go back and edit the existing one.`
-      );
+      const proceed = confirm(`An item named "${dup.name}" already exists${dup.barcode ? ` (barcode #${dup.barcode})` : " (no barcode)"}.\n\nOK = save as a separate item, Cancel = go back and edit the existing one.`);
       if (!proceed) { editItem(dup.id); return; }
     }
 
     if (!id) id = newItemId();
-    const item = normalizeItem({ id, barcode, name, price, qty, expiry });
+    const item = normalizeItem({ id, barcode, name, unit, price, priceBulk, mrp, qty, expiry });
     if (!item) return alert("Could not save this item. Please check the details.");
     inventory[id] = item;
     saveInventory();
-
     resetProductForm();
     speak(tr("voiceSaved"));
-    renderStock();
-    renderSearchResults();
-    checkExpiryAlerts();
+    renderStock(); renderSearchResults(); checkExpiryAlerts();
   }
 
   function getExpiryStatus(expiryStr) {
@@ -1148,7 +1227,7 @@
         <div class="item-row" data-id="${esc(item.id)}">
           <div>
             <strong>${esc(item.name)}</strong> ${badge}<br/>
-            <span style="color:var(--muted); font-size:0.85rem;">${esc(money(item.price))} • ${esc(tr("stockLbl"))}: ${esc(item.qty)} • ${codeTag}</span>
+            <span style="color:var(--muted); font-size:0.85rem;">${priceLabel(item)}${item.mrp ? ` • MRP ${esc(money(item.mrp))}` : ""} • ${esc(tr("stockLbl"))}: ${esc(item.qty)}${item.unit === "kg" ? " kg" : ""} • ${codeTag}</span>
           </div>
           <div class="qty-controls">
             <button type="button" class="btn btn-secondary btn-sm" data-act="edit">${esc(tr("edit"))}</button>
@@ -1166,7 +1245,10 @@
     $("prodId").value = item.id;
     $("prodBarcode").value = item.barcode || "";
     $("prodName").value = item.name;
+    $("prodUnit").value = item.unit || "pc"; updateUnitUI();
+    $("prodMrp").value = item.mrp || "";
     $("prodPrice").value = item.price;
+    $("prodPriceBulk").value = item.unit === "kg" ? item.priceBulk : "";
     $("prodQty").value = item.qty;
     $("prodExpiry").value = item.expiry || "";
     $("lookupStatus").textContent = tr("stEditing");
@@ -1338,6 +1420,7 @@
   $("btnExport").addEventListener("click", exportData);
   $("btnImport").addEventListener("click", () => $("importFile").click());
   $("importFile").addEventListener("change", importData);
+  $("prodUnit").addEventListener("change", updateUnitUI);
 
   $("itemSearch").addEventListener("input", renderSearchResults);
   $("itemSearch").addEventListener("keydown", (e) => {
@@ -1359,8 +1442,9 @@
   $("billList").addEventListener("click", (e) => {
     const btn = e.target.closest("[data-act]");
     if (!btn) return;
-    const idx = Number(btn.closest("[data-idx]").dataset.idx);
-    changeCartQty(idx, btn.dataset.act === "inc" ? 1 : -1);
+    const row = btn.closest("[data-idx]");
+    if (!row) return;
+    changeCartQty(Number(row.dataset.idx), btn.dataset.act);
   });
 
   $("stockFilter").addEventListener("input", renderStock);
@@ -1391,3 +1475,4 @@
 </script>
 </body>
 </html>
+
