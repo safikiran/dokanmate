@@ -159,6 +159,7 @@
           <input type="tel" id="custPhone" autocomplete="off" data-i18n-ph="custPhonePlaceholder" placeholder="Customer mobile or name (optional)" aria-label="Customer phone or name" style="width:100%;" />
           <div id="customerDropdown" class="customer-dropdown hidden" role="listbox"></div>
         </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnPickContact" data-i18n="btnPickContact">Contacts</button>
         <button type="button" class="btn btn-wa btn-sm" id="btnSendWa" data-i18n="btnSendWa">Send WhatsApp</button>
       </div>
 
@@ -278,7 +279,10 @@
         <input type="tel" id="dbCustPhone" placeholder="Mobile number (10 digits)" aria-label="Customer mobile number" />
         <input type="text" id="dbCustName" placeholder="Customer name (optional)" aria-label="Customer name" />
       </div>
-      <button type="button" class="btn" id="btnAddCustomer" data-i18n="btnAddCustomer">Add / Update Customer</button>
+      <div class="row" style="margin-top:0;">
+        <button type="button" class="btn" style="margin-top:0;" id="btnAddCustomer" data-i18n="btnAddCustomer">Add / Update Customer</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnPickDbContact" data-i18n="btnPickContact">Contacts</button>
+      </div>
       <div id="customerDbList" style="margin-top:10px;"></div>
     </div>
 
@@ -386,6 +390,7 @@
       searchNone: "No matching item. Add it in Stock & Expiry or use Ad-hoc Bill Item below.",
       lblCurrentBill: "Current Bill", lblEmptyBill: "Search, scan, or add an item to start billing.",
       btnClearBill: "Clear", btnPayUpi: "Show UPI QR", btnSendWa: "Send WhatsApp",
+      btnPickContact: "Contacts",
       lblBillIncludeQr: "Include UPI QR", lblScanToPay: "Scan with any UPI App",
       btnCompleteSale: "Payment Received (Deduct Stock)",
       lblAdhocItem: "Ad-hoc / Custom Bill Item",
@@ -435,6 +440,7 @@
       searchNone: "কোনো পণ্য মেলেনি। স্টক ট্যাবে যোগ করুন বা নিচে অ্যাড-হক বিল দিন।",
       lblCurrentBill: "বর্তমান বিল", lblEmptyBill: "বিল করতে পণ্য খুঁজুন, স্ক্যান করুন বা যোগ করুন।",
       btnClearBill: "মুছুন", btnPayUpi: "UPI QR দেখান", btnSendWa: "WhatsApp বিল",
+      btnPickContact: "কন্ট্যাক্টস",
       lblBillIncludeQr: "UPI QR যোগ করুন", lblScanToPay: "যেকোনো UPI অ্যাপ দিয়ে স্ক্যান করুন",
       btnCompleteSale: "পেমেন্ট সম্পন্ন (স্টক বাদ দিন)",
       lblAdhocItem: "অ্যাড-হক / কাস্টম বিলের পণ্য",
@@ -484,6 +490,7 @@
       searchNone: "कोई आइटम नहीं मिला। स्टॉक टैब में जोड़ें या नीचे एड-हॉक बिल बनाएं।",
       lblCurrentBill: "वर्तमान बिल", lblEmptyBill: "बिल बनाने के लिए आइटम खोजें, स्कैन करें या जोड़ें।",
       btnClearBill: "साफ़ करें", btnPayUpi: "UPI QR दिखाएं", btnSendWa: "WhatsApp बिल",
+      btnPickContact: "संपर्क",
       lblBillIncludeQr: "UPI QR जोड़ें", lblScanToPay: "किसी भी UPI ऐप से स्कैन करें",
       btnCompleteSale: "पेमेंट मिल गया (स्टॉक घटाएं)",
       lblAdhocItem: "एड-हॉक / कस्टम बिल आइटम",
@@ -506,7 +513,7 @@
       lblBackupNote: "दुकान का डेटा एक्सपोर्ट करें या स्टार्टर कैटलॉग (.json) इम्पोर्ट करें।",
       btnExport: "बैकअप डाउनलोड (.json)", btnImport: "इम्पोर्ट / रिस्टोर (.json)",
       btnQuickWa: "WhatsApp", btnQuickPay: "UPI QR",
-      edit: "एडिट", del: "हटाएं", addBarcode: "बारकोड जोड़ें", noBarcode: "बारकोড नहीं",
+      edit: "एडिट", del: "हटाएं", addBarcode: "बारकोड जोड़ें", noBarcode: "बारकोड नहीं",
       stockLbl: "स्टॉक", expired: "एक्सपायर्ड", expiresIn: (d) => `${d} दिन में एक्सपायर`,
       noItems: "अभी कोई आइटम सेव नहीं है।",
       receiptTitle: "कैश मेमो / रसीद", receiptItemHdr: "आइटम", receiptQtyHdr: "मात्रा", receiptAmtHdr: "राशि",
@@ -969,7 +976,7 @@
     renderBill();
   }
 
-  // --- 7B. CUSTOMER DATABASE (dm_customers) ---
+  // --- 7B. CUSTOMER DATABASE (dm_customers) & ANDROID CONTACT PICKER ---
   function normalizeCustomerKey(raw) {
     const digits = String(raw || "").replace(/\D/g, "");
     if (!digits) return "";
@@ -999,6 +1006,42 @@
     };
     saveCustomersToStorage();
     return true;
+  }
+
+  async function pickPhoneContact(targetMode = "bill") {
+    const supportsPicker = Boolean(navigator.contacts && typeof navigator.contacts.select === "function");
+    if (!supportsPicker) {
+      alert("Direct phone contact picking is supported on Chrome/Edge for Android over HTTPS. On other devices, type the mobile number/name or save customers in Shop Setup.");
+      return;
+    }
+    try {
+      const selected = await navigator.contacts.select(["name", "tel"], { multiple: false });
+      if (!selected || !selected.length) return;
+      const contact = selected[0];
+      const rawTel = Array.isArray(contact.tel) && contact.tel.length ? contact.tel[0] : "";
+      const key = normalizeCustomerKey(rawTel);
+      const contactName = Array.isArray(contact.name) && contact.name.length ? String(contact.name[0]).trim() : "";
+
+      if (!isValidMobileKey(key)) {
+        alert("Selected contact does not have a valid mobile number.");
+        return;
+      }
+
+      upsertCustomer(key, contactName, false);
+      if (targetMode === "db") {
+        $("dbCustPhone").value = key;
+        if (contactName) $("dbCustName").value = contactName;
+      } else {
+        $("custPhone").value = key;
+        dismissedPromptPhone = "";
+        hideCustomerDropdown();
+        hideCustomerPrompt();
+      }
+    } catch (err) {
+      if (err && err.name !== "AbortError") {
+        alert("Could not access phone contacts: " + err.message);
+      }
+    }
   }
 
   function addCustomerManual() {
@@ -1472,7 +1515,7 @@
 
   // --- 8. INVENTORY ---
   function findSimilarExistingItem(newName, currentId) {
-    const normalize = (s) => s.toLowerCase().replace(/[^a-z0-9\u0980-\u09FF\u0900-\u097F]/g, "");
+    const normalize = (s) => s.toLowerCase().replace(/[^a-z0-9ঀ-৿ऀ-ॿ]/g, "");
     const target = normalize(newName);
     if (target.length < 4) return null;
     for (const item of Object.values(inventory)) {
@@ -1774,6 +1817,8 @@
   $("adhocUnit").addEventListener("change", updateAdhocUnitUI);
   $("btnAddAdhoc").addEventListener("click", addAdhocItemToBill);
 
+  $("btnPickContact").addEventListener("click", () => pickPhoneContact("bill"));
+  $("btnPickDbContact").addEventListener("click", () => pickPhoneContact("db"));
   $("custPhone").addEventListener("focus", onCustomerInput);
   $("custPhone").addEventListener("input", onCustomerInput);
   $("customerDropdown").addEventListener("click", (e) => {
@@ -1849,4 +1894,3 @@
 </script>
 </body>
 </html>
-
