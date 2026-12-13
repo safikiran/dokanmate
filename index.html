@@ -1065,7 +1065,6 @@
       name = inlineName || trimmed.slice(0, 80);
     }
 
-    // Fallback to current banner text if inputs were cleared unexpectedly
     if (!name && !phone && $("billCustomerInfo")) {
       const bannerText = ($("billCustomerInfo").textContent || "").trim();
       if (bannerText && !bannerText.includes(tr("walkInCustomer"))) {
@@ -1084,19 +1083,20 @@
     };
   }
 
-  function formatBillCustomerSummaryText(info, fallbackWalkIn = false) {
-    if (info) {
-      if (info.hasName && info.hasPhone) {
-        return `${tr("billCustomerLbl")}: ${info.name} | ${tr("billContactLbl")}: ${info.phone}`;
-      }
-      if (info.hasPhone) {
-        return `${tr("billContactLbl")}: ${info.phone}`;
-      }
-      if (info.hasName) {
-        return `${tr("billCustomerLbl")}: ${info.name}`;
-      }
+  function buildReceiptCustomerLines(ctx, cust, maxWidth) {
+    const lines = [];
+    if (cust && cust.hasName) {
+      wrapCanvasText(ctx, `${tr("billCustomerLbl")}: ${cust.name}`, maxWidth)
+        .forEach((l) => lines.push(l));
     }
-    return fallbackWalkIn ? `${tr("billCustomerLbl")}: ${tr("walkInCustomer")}` : "";
+    if (cust && cust.hasPhone) {
+      wrapCanvasText(ctx, `${tr("billContactLbl")}: ${cust.phone}`, maxWidth)
+        .forEach((l) => lines.push(l));
+    }
+    if (!lines.length) {
+      lines.push(`${tr("billCustomerLbl")}: ${tr("walkInCustomer")}`);
+    }
+    return lines;
   }
 
   function renderBillCustomerBanner() {
@@ -1399,11 +1399,14 @@
     const canEmbedQr = Boolean(includeQr && UPI_RE.test(settings.upi || "") && total > 0);
     const qrCanvas = canEmbedQr ? await createQrCanvasElement(buildUpiUri(total), 230) : null;
     const cust = customerInfo || getActiveBillCustomer($("custPhone").value);
-    const custSummary = formatBillCustomerSummaryText(cust, true);
 
     const width = 640, pad = 36, contentW = width - pad * 2, scale = 2;
 
     const probe = document.createElement("canvas").getContext("2d");
+    probe.font = "600 17px system-ui, -apple-system, sans-serif";
+    const custLines = buildReceiptCustomerLines(probe, cust, contentW - 20);
+    const custBandH = custLines.length * 24 + 10;
+
     probe.font = "600 22px system-ui, -apple-system, sans-serif";
     let itemBlockHeight = 0;
     const preparedRows = cart.map((item, idx) => {
@@ -1418,8 +1421,7 @@
       };
     });
 
-    const custBandH = custSummary ? 34 : 0;
-    const headerH = 165 + custBandH, tableHdrH = 44, totalBlockH = 92;
+    const headerH = 160 + custBandH, tableHdrH = 44, totalBlockH = 92;
     const qrBlockH = qrCanvas ? 335 : 0, footerH = 74;
     const totalHeight = headerH + tableHdrH + itemBlockHeight + totalBlockH + qrBlockH + footerH;
 
@@ -1450,12 +1452,13 @@
     ctx.font = "500 17px system-ui, -apple-system, sans-serif";
     ctx.fillText(nowStr, width / 2, 148);
 
-    if (custSummary) {
-      ctx.fillStyle = "#0f172a";
-      ctx.font = "600 17px system-ui, -apple-system, sans-serif";
-      const custLines = wrapCanvasText(ctx, custSummary, contentW - 20);
-      ctx.fillText(custLines[0], width / 2, 174);
-    }
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "600 17px system-ui, -apple-system, sans-serif";
+    let cy = 174;
+    custLines.forEach((line) => {
+      ctx.fillText(line, width / 2, cy);
+      cy += 24;
+    });
 
     let y = headerH;
     ctx.fillStyle = "#f1f5f9";
