@@ -257,6 +257,19 @@
       </div>
 
       <div id="shareHint" class="share-hint hidden"></div>
+
+      <!-- Progressive Item Search / Quick Add from Stock -->
+      <div class="customer-box" id="billStockBox" style="margin-top:10px;">
+        <input
+          type="search"
+          id="billItemSearch"
+          placeholder="Type item name or barcode to add..."
+          autocomplete="off"
+          onfocus="onBillItemSearchInput()"
+          oninput="onBillItemSearchInput()"
+        />
+        <div id="billItemDropdown" class="customer-dropdown hidden" role="listbox"></div>
+      </div>
     </div>
 
     <!-- Quick Ad-hoc / Online Lookup Item Card (when barcode is not in inventory) -->
@@ -316,6 +329,13 @@
 
     <div class="card">
       <h3 style="margin-top:0;" id="lblSavedStock">Saved Inventory</h3>
+      <input
+        type="search"
+        id="stockFilter"
+        placeholder="Filter saved items by name or barcode..."
+        oninput="renderStock()"
+        style="width:100%; margin-bottom:10px;"
+      />
       <div id="stockList"></div>
     </div>
   </div>
@@ -771,6 +791,10 @@
     const box = document.getElementById("customerBox");
     if (box && !box.contains(e.target)) {
       hideCustomerDropdown();
+    }
+    const billStockBox = document.getElementById("billStockBox");
+    if (billStockBox && !billStockBox.contains(e.target)) {
+      hideBillItemDropdown();
     }
   });
 
@@ -1573,9 +1597,18 @@
 
   function renderStock() {
     const list = document.getElementById("stockList");
-    const keys = Object.keys(inventory);
+    const filterInput = document.getElementById("stockFilter");
+    const query = (filterInput ? filterInput.value : "").trim().toLowerCase();
+    const keys = Object.keys(inventory).filter((code) => {
+      if (!query) return true;
+      const item = inventory[code] || {};
+      return (
+        String(item.name || "").toLowerCase().includes(query) ||
+        String(code || "").toLowerCase().includes(query)
+      );
+    });
     if (keys.length === 0) {
-      list.innerHTML = `<p style="color:var(--muted);">No items saved yet.</p>`;
+      list.innerHTML = `<p style="color:var(--muted);">${query ? "No matching items in stock." : "No items saved yet."}</p>`;
       return;
     }
     list.innerHTML = keys.map(code => {
@@ -1592,6 +1625,46 @@
         </div>
       `;
     }).join("");
+  }
+
+  function hideBillItemDropdown() {
+    const dd = document.getElementById("billItemDropdown");
+    if (dd) dd.classList.add("hidden");
+  }
+
+  function onBillItemSearchInput() {
+    const input = document.getElementById("billItemSearch");
+    const dropdown = document.getElementById("billItemDropdown");
+    if (!input || !dropdown) return;
+
+    const query = input.value.trim().toLowerCase();
+    const entries = Object.entries(inventory).filter(([code, item]) => {
+      if (!query) return false;
+      return (
+        String(item.name || "").toLowerCase().includes(query) ||
+        String(code || "").toLowerCase().includes(query)
+      );
+    }).slice(0, 8);
+
+    if (entries.length === 0) {
+      dropdown.classList.add("hidden");
+      return;
+    }
+
+    dropdown.innerHTML = entries.map(([code, item]) => `
+      <div class="customer-option" role="option" onmousedown="event.preventDefault(); selectStockItemForBill('${code}')">
+        <span><strong>${item.name}</strong> <span class="customer-meta">(#${code})</span></span>
+        <span class="customer-meta">₹${item.price} • Qty ${item.qty}</span>
+      </div>
+    `).join("");
+    dropdown.classList.remove("hidden");
+  }
+
+  function selectStockItemForBill(code) {
+    const searchInput = document.getElementById("billItemSearch");
+    if (searchInput) searchInput.value = "";
+    hideBillItemDropdown();
+    onBarcodeDetected(code, true);
   }
 
   function editItem(code) {
