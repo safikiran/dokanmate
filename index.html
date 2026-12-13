@@ -172,7 +172,6 @@
         <button type="button" class="btn btn-wa btn-sm" id="btnSendWa" data-i18n="btnSendWa">Send WhatsApp</button>
       </div>
 
-      <!-- Inline customer name input (replaces browser prompt for unsaved numbers) -->
       <div id="newCustomerPrompt" class="customer-prompt hidden">
         <div class="customer-prompt-top">
           <span id="newCustomerText"></span>
@@ -330,7 +329,6 @@
 <div id="offscreenQr" class="hidden" aria-hidden="true"></div>
 
 <script>
-  // --- 0. BUILT-IN OFFLINE FMCG REFERENCE DICTIONARY (prices are only suggestions; verify against real packs) ---
   const BUILTIN_CATALOG = {
     "8901058851243": { name: "Maggi 2-Minute Masala Noodles 70g", price: 14 },
     "8901063092617": { name: "Britannia Good Day Cashew 100g", price: 20 },
@@ -359,7 +357,6 @@
     "8901063151017": { name: "Britannia Brown Bread 400g", price: 50 }
   };
 
-  // --- 1. HELPERS ---
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
@@ -398,7 +395,6 @@
     } catch (e) { return fallback; }
   }
 
-  // --- 2. LOCALIZATION ---
   const i18n = {
     en: {
       tabBill: "Billing & Scan", tabStock: "Stock & Expiry", tabSettings: "Shop Setup",
@@ -565,15 +561,14 @@
 
   const DEFAULT_SETTINGS = { name: "My Local Shop", upi: "", receiptFormat: "png", includeQr: true };
 
-  // --- 3. STATE ---
   let currentLang = localStorage.getItem("dm_lang") || "en";
   if (!i18n[currentLang]) currentLang = "en";
   let currentTab = "bill";
   let settings = { ...DEFAULT_SETTINGS, ...safeParse("dm_settings", {}) };
-  let inventory = {};   // { id: { id, barcode, name, unit, price, priceBulk, mrp, qty, expiry } }
-  let customers = safeParse("dm_customers", {}); // { phone10: { phone, name, visits, lastSeen } }
+  let inventory = {};
+  let customers = safeParse("dm_customers", {});
   let dismissedPromptPhone = "";
-  let cart = [];        // [{ id, name, unit, price, priceBulk, qty }]
+  let cart = [];
   let html5QrCode = null;
   let isScanning = false;
   let lastScanCode = "";
@@ -617,7 +612,6 @@
 
   const findByBarcode = (code) => Object.values(inventory).find((i) => i.barcode && i.barcode === code);
 
-  // --- 4. AUDIO & SPEECH ---
   let audioCtx = null;
   function beep() {
     try {
@@ -674,7 +668,6 @@
     checkExpiryAlerts();
   }
 
-  // --- 5. SCANNER & LOOKUP ---
   async function toggleScanner() {
     const btn = $("btnToggleCam");
     if (isScanning) {
@@ -788,7 +781,6 @@
     addToCart(item.id, true);
   }
 
-  // --- 6. SEARCH (billing tab) ---
   function matchItems(query) {
     const q = query.trim().toLowerCase();
     if (!q) return [];
@@ -826,7 +818,6 @@
     }).join("");
   }
 
-  // --- 7. BILLING (EXISTING PIECE/WEIGHT ITEMS + AD-HOC ITEMS) ---
   function warnFor(item) {
     const st = getExpiryStatus(item.expiry);
     const msgs = [];
@@ -994,6 +985,7 @@
     cart = [];
     $("custPhone").value = "";
     $("inlineCustName").value = "";
+    $("inlineCustName").dataset.manual = "";
     $("shareHint").classList.add("hidden");
     $("cartWarn").textContent = "";
     dismissedPromptPhone = "";
@@ -1002,7 +994,6 @@
     renderBill();
   }
 
-  // --- 7B. CUSTOMER DATABASE (dm_customers), BILL RESOLUTION & CONTACT PICKER ---
   function normalizeCustomerKey(raw) {
     const digits = String(raw || "").replace(/\D/g, "");
     if (!digits) return "";
@@ -1054,38 +1045,42 @@
     return matches.length === 1 ? matches[0] : null;
   }
 
-  function peekCustomerForBill(rawVal = $("custPhone").value) {
+  function getActiveBillCustomer(rawVal = ($("custPhone") ? $("custPhone").value : "")) {
     const trimmed = String(rawVal || "").trim();
     const inlineName = ($("inlineCustName") ? $("inlineCustName").value : "").trim().slice(0, 80);
-    if (!trimmed && !inlineName) return { name: "", phone: "", hasName: false, hasPhone: false };
-
     const saved = trimmed ? findCustomerByInput(trimmed) : null;
+    const digits = normalizeCustomerKey(trimmed);
+
+    let name = inlineName;
+    let phone = "";
+
     if (saved) {
-      const savedName = String(saved.name || inlineName || "").trim();
-      const savedPhone = String(saved.phone || "").trim();
-      return {
-        name: savedName,
-        phone: savedPhone,
-        hasName: Boolean(savedName),
-        hasPhone: Boolean(savedPhone)
-      };
+      name = inlineName || String(saved.name || "").trim();
+      phone = String(saved.phone || digits || trimmed).trim();
+    } else if (isValidMobileKey(digits)) {
+      phone = digits;
+    } else if (digits && !/[a-zA-Z\u0980-\u09FF\u0900-\u097F]/.test(trimmed)) {
+      phone = trimmed.slice(0, 20);
+    } else if (trimmed) {
+      name = inlineName || trimmed.slice(0, 80);
     }
 
-    const key = normalizeCustomerKey(trimmed);
-    if (isValidMobileKey(key)) {
-      return {
-        name: inlineName,
-        phone: key,
-        hasName: Boolean(inlineName),
-        hasPhone: true
-      };
+    // Fallback to current banner text if inputs were cleared unexpectedly
+    if (!name && !phone && $("billCustomerInfo")) {
+      const bannerText = ($("billCustomerInfo").textContent || "").trim();
+      if (bannerText && !bannerText.includes(tr("walkInCustomer"))) {
+        const contactMatch = bannerText.match(/(?:Contact No\.|যোগাযোগ নম্বর|संपर्क नंबर)\s*:\s*([^•|]+)/i);
+        const nameMatch = bannerText.match(/(?:Customer|ক্রেতা|ग्राहक)\s*:\s*([^•|]+)/i);
+        if (nameMatch && nameMatch[1].trim() !== tr("walkInCustomer")) name = nameMatch[1].trim();
+        if (contactMatch) phone = contactMatch[1].trim();
+      }
     }
 
     return {
-      name: (trimmed || inlineName).slice(0, 80),
-      phone: "",
-      hasName: Boolean(trimmed || inlineName),
-      hasPhone: false
+      name: String(name || "").trim().slice(0, 80),
+      phone: String(phone || "").trim().slice(0, 20),
+      hasName: Boolean(String(name || "").trim()),
+      hasPhone: Boolean(String(phone || "").trim())
     };
   }
 
@@ -1107,7 +1102,7 @@
   function renderBillCustomerBanner() {
     const box = $("billCustomerInfo");
     if (!box) return;
-    const info = peekCustomerForBill($("custPhone").value);
+    const info = getActiveBillCustomer($("custPhone").value);
     if (!info.hasName && !info.hasPhone) {
       box.innerHTML = `<span><strong>${esc(tr("billCustomerLbl"))}:</strong> ${esc(tr("walkInCustomer"))}</span>`;
       return;
@@ -1147,6 +1142,7 @@
       } else {
         $("custPhone").value = key;
         $("inlineCustName").value = contactName || "";
+        $("inlineCustName").dataset.manual = contactName ? "1" : "";
         dismissedPromptPhone = "";
         hideCustomerDropdown();
         hideCustomerPrompt();
@@ -1194,8 +1190,7 @@
     const prevName = editingKey && customers[editingKey] ? (customers[editingKey].name || "") : "";
     if (editingKey && customers[editingKey]) {
       const prev = customers[editingKey];
-      if (editingKey !== normKey && customers[normKey]) delete customers[editingKey];
-      else if (editingKey !== normKey) delete customers[editingKey];
+      if (editingKey !== normKey) delete customers[editingKey];
       customers[normKey] = {
         phone: normKey,
         name: name.slice(0, 80),
@@ -1252,6 +1247,7 @@
     const c = customers[phone];
     $("custPhone").value = phone;
     $("inlineCustName").value = (c && c.name) ? c.name : "";
+    $("inlineCustName").dataset.manual = (c && c.name) ? "1" : "";
     dismissedPromptPhone = "";
     hideCustomerDropdown();
     hideCustomerPrompt();
@@ -1307,35 +1303,17 @@
   }
 
   function resolveCustomerForBillingAction(rawPhone, { incrementVisit = true } = {}) {
-    const trimmed = String(rawPhone || "").trim();
-    const inlineName = ($("inlineCustName") ? $("inlineCustName").value : "").trim().slice(0, 80);
-
-    if (!trimmed) {
-      return { name: inlineName, phone: "" };
+    const active = getActiveBillCustomer(rawPhone);
+    const key = normalizeCustomerKey(active.phone || rawPhone);
+    if (isValidMobileKey(key) && customers[key] && incrementVisit) {
+      upsertCustomer(key, active.name || customers[key].name || "", true);
     }
-
-    const saved = findCustomerByInput(trimmed);
-    if (saved) {
-      const effectiveName = inlineName || saved.name || "";
-      if (incrementVisit) {
-        upsertCustomer(saved.phone, effectiveName, true);
-      }
-      const latest = customers[saved.phone] || saved;
-      return {
-        name: String(latest.name || effectiveName || "").trim(),
-        phone: String(latest.phone || saved.phone || "").trim()
-      };
-    }
-
-    const key = normalizeCustomerKey(trimmed);
-    if (isValidMobileKey(key)) {
-      if (customers[key] && incrementVisit) {
-        upsertCustomer(key, inlineName || customers[key].name || "", true);
-      }
-      return { name: inlineName, phone: key };
-    }
-
-    return { name: trimmed.slice(0, 80), phone: "" };
+    return {
+      name: active.name,
+      phone: active.phone,
+      hasName: active.hasName,
+      hasPhone: active.hasPhone
+    };
   }
 
   function renderCustomerDbList() {
@@ -1420,7 +1398,7 @@
     const total = cartTotal();
     const canEmbedQr = Boolean(includeQr && UPI_RE.test(settings.upi || "") && total > 0);
     const qrCanvas = canEmbedQr ? await createQrCanvasElement(buildUpiUri(total), 230) : null;
-    const cust = customerInfo || peekCustomerForBill($("custPhone").value);
+    const cust = customerInfo || getActiveBillCustomer($("custPhone").value);
     const custSummary = formatBillCustomerSummaryText(cust, true);
 
     const width = 640, pad = 36, contentW = width - pad * 2, scale = 2;
@@ -1600,7 +1578,7 @@
 
   function formatWhatsAppReceipt(includeQr, customerInfo = null) {
     const now = new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
-    const cust = customerInfo || peekCustomerForBill($("custPhone").value);
+    const cust = customerInfo || getActiveBillCustomer($("custPhone").value);
     const lines = [`*${settings.name || "Local Shop"}*`, `Receipt • ${now}`];
     if (cust.name) lines.push(`Customer: *${cust.name}*`);
     if (cust.phone) lines.push(`Contact No.: ${cust.phone}`);
@@ -1716,7 +1694,6 @@
     if (problems.length) alert("Sale completed. Please check stock:\n\n" + problems.join("\n"));
   }
 
-  // --- 8. INVENTORY ---
   function findSimilarExistingItem(newName, currentId) {
     const normalize = (s) => s.toLowerCase().replace(/[^a-z0-9ঀ-৿ऀ-ॿ]/g, "");
     const target = normalize(newName);
@@ -1872,7 +1849,6 @@
     else banner.classList.add("hidden");
   }
 
-  // --- 9. NAVIGATION, SETTINGS, BACKUP ---
   function switchTab(tab) {
     currentTab = tab;
     ["bill", "stock", "settings"].forEach((t) => $(`view-${t}`).classList.toggle("hidden", t !== tab));
@@ -1995,7 +1971,6 @@
     document.documentElement.style.setProperty("--hdr", $("appHeader").offsetHeight + "px");
   }
 
-  // --- 10. EVENT WIRING ---
   document.querySelectorAll(".tab").forEach((el) => el.addEventListener("click", () => switchTab(el.dataset.tab)));
   $("langSelect").addEventListener("change", (e) => setLanguage(e.target.value));
   $("btnToggleCam").addEventListener("click", toggleScanner);
@@ -2089,7 +2064,6 @@
 
   window.addEventListener("resize", updateHeaderOffset);
 
-  // --- 11. INITIALIZATION ---
   inventory = normalizeInventoryObject(safeParse("dm_inventory", {}));
   saveInventory();
   $("langSelect").value = currentLang;
