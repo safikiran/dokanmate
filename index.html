@@ -42,9 +42,9 @@
     #reader { width: 100%; border-radius: 10px; overflow: hidden; background: #000; }
     .btn { background: var(--primary); color: white; border: none; font-weight: 600; cursor: pointer; width: 100%; margin-top: 8px; }
     .btn:active { background: var(--primary-dark); }
-    .btn-secondary { background: #334155; }
-    .btn-danger { background: var(--danger); }
-    .btn-wa { background: var(--whatsapp); }
+    .btn-secondary { background: #334155; color: white; }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn-wa { background: var(--whatsapp); color: white; }
     .btn-sm { width: auto; padding: 8px 12px; font-size: 0.9rem; margin-top: 0; white-space: nowrap; }
     .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
     .row > * { flex: 1; min-width: 0; }
@@ -90,6 +90,11 @@
       padding: 8px 10px; margin-top: 8px; font-size: 0.85rem;
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
     }
+    .bill-customer-banner {
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+      padding: 8px 10px; margin-bottom: 10px; font-size: 0.88rem; color: var(--text);
+    }
+    .bill-customer-banner strong { color: var(--primary-dark); }
     .adhoc-card { border: 1px solid #99f6e4; background: #f0fdfa; }
   </style>
 </head>
@@ -133,7 +138,8 @@
     </div>
 
     <div class="card">
-      <h3 style="margin-top:0;" id="lblCurrentBill" data-i18n="lblCurrentBill">Current Bill</h3>
+      <h3 style="margin-top:0; margin-bottom:8px;" id="lblCurrentBill" data-i18n="lblCurrentBill">Current Bill</h3>
+      <div id="billCustomerInfo" class="bill-customer-banner hidden"></div>
       <div id="billList"></div>
       <div id="cartWarn" class="cart-warn" role="status"></div>
 
@@ -275,12 +281,15 @@
       <p style="font-size:0.85rem; color:var(--muted); margin-top:0;" id="lblCustomerDbNote" data-i18n="lblCustomerDbNote">
         Saved customers appear automatically as you type a mobile number or name on the billing screen, and visit counts update on bills/payments.
       </p>
+      <div id="custEditStatus" class="lookup-status" role="status"></div>
+      <input type="hidden" id="editingCustKey" />
       <div class="row" style="margin-top:0; margin-bottom:8px;">
         <input type="tel" id="dbCustPhone" placeholder="Mobile number (10 digits)" aria-label="Customer mobile number" />
         <input type="text" id="dbCustName" placeholder="Customer name (optional)" aria-label="Customer name" />
       </div>
       <div class="row" style="margin-top:0;">
         <button type="button" class="btn" style="margin-top:0;" id="btnAddCustomer" data-i18n="btnAddCustomer">Add / Update Customer</button>
+        <button type="button" class="btn btn-secondary btn-sm hidden" id="btnCancelCustEdit" data-i18n="btnCancelEdit">Cancel Edit</button>
         <button type="button" class="btn btn-secondary btn-sm" id="btnPickDbContact" data-i18n="btnPickContact">Contacts</button>
       </div>
       <div id="customerDbList" style="margin-top:10px;"></div>
@@ -419,6 +428,8 @@
       receiptTitle: "CASH MEMO / RECEIPT", receiptItemHdr: "Item", receiptQtyHdr: "Qty", receiptAmtHdr: "Amount",
       receiptTotalLbl: "GRAND TOTAL", receiptScanPay: "Scan with any UPI App to Pay",
       receiptThanks: "Thank you for shopping with us!",
+      billCustomerLbl: "Customer", billContactLbl: "Contact No.",
+      custEditingMsg: (phone) => `Editing customer ${phone}. Update details and click Add / Update Customer.`,
       voiceAdded: (name, price) => `${name}, rupees ${price} added`,
       voiceNotFound: "New item. Checking product details.",
       voiceSaved: "Item saved",
@@ -469,6 +480,8 @@
       receiptTitle: "দোকানের ক্যাশ মেমো / বিল", receiptItemHdr: "পণ্য", receiptQtyHdr: "পরিমাণ", receiptAmtHdr: "মূল্য",
       receiptTotalLbl: "সর্বমোট বিল", receiptScanPay: "পেমেন্ট করতে UPI অ্যাপ দিয়ে স্ক্যান করুন",
       receiptThanks: "আমাদের দোকানে কেনাকাটার জন্য ধন্যবাদ!",
+      billCustomerLbl: "ক্রেতা", billContactLbl: "যোগাযোগ নম্বর",
+      custEditingMsg: (phone) => `${phone} নম্বর ক্রেতা এডিট হচ্ছে। তথ্য বদলে ক্রেতা যোগ / আপডেট করুন।`,
       voiceAdded: (name, price) => `${name}, ${price} টাকা যোগ করা হয়েছে`,
       voiceNotFound: "নতুন পণ্য। পণ্যের তথ্য খোঁজা হচ্ছে।",
       voiceSaved: "পণ্য সেভ হয়েছে",
@@ -519,6 +532,8 @@
       receiptTitle: "कैश मेमो / रसीद", receiptItemHdr: "आइटम", receiptQtyHdr: "मात्रा", receiptAmtHdr: "राशि",
       receiptTotalLbl: "कुल राशि", receiptScanPay: "पेमेंट के लिए किसी भी UPI ऐप से स्कैन करें",
       receiptThanks: "खरीदारी के लिए धन्यवाद!",
+      billCustomerLbl: "ग्राहक", billContactLbl: "संपर्क नंबर",
+      custEditingMsg: (phone) => `ग्राहक ${phone} एडिट हो रहा है। विवरण बदलकर ग्राहक जोड़ें / अपडेट करें दबाएं।`,
       voiceAdded: (name, price) => `${name}, ${price} रुपये जोड़े गए`,
       voiceNotFound: "नया आइटम। प्रोडक्ट की जानकारी खोजी जा रही है।",
       voiceSaved: "आइटम सेव हो गया",
@@ -926,6 +941,7 @@
     const list = $("billList");
     $("upiCard").classList.add("hidden");
     refreshCartPrices();
+    renderBillCustomerBanner();
     if (!cart.length) {
       list.innerHTML = `<p style="color:var(--muted);">${esc(tr("lblEmptyBill"))}</p>`;
       $("billTotal").textContent = "₹0";
@@ -976,7 +992,7 @@
     renderBill();
   }
 
-  // --- 7B. CUSTOMER DATABASE (dm_customers) & ANDROID CONTACT PICKER ---
+  // --- 7B. CUSTOMER DATABASE (dm_customers), BILL RESOLUTION & ANDROID CONTACT PICKER ---
   function normalizeCustomerKey(raw) {
     const digits = String(raw || "").replace(/\D/g, "");
     if (!digits) return "";
@@ -991,12 +1007,19 @@
   function saveCustomersToStorage() {
     localStorage.setItem("dm_customers", JSON.stringify(customers));
     renderCustomerDbList();
+    renderBillCustomerBanner();
   }
 
-  function upsertCustomer(rawPhone, name = "", incrementVisit = false) {
+  function upsertCustomer(rawPhone, name = "", incrementVisit = false, replacePhoneKey = "") {
     const key = normalizeCustomerKey(rawPhone);
     if (!isValidMobileKey(key)) return false;
-    const prev = customers[key] || { phone: key, name: "", visits: 0, lastSeen: "" };
+
+    const prevKey = replacePhoneKey && customers[replacePhoneKey] ? replacePhoneKey : key;
+    const prev = customers[prevKey] || customers[key] || { phone: key, name: "", visits: 0, lastSeen: "" };
+    if (replacePhoneKey && replacePhoneKey !== key && customers[replacePhoneKey]) {
+      delete customers[replacePhoneKey];
+    }
+
     const cleanName = String(name || "").trim().slice(0, 80);
     customers[key] = {
       phone: key,
@@ -1006,6 +1029,79 @@
     };
     saveCustomersToStorage();
     return true;
+  }
+
+  function findCustomerByInput(rawVal) {
+    const trimmed = String(rawVal || "").trim();
+    if (!trimmed) return null;
+    const key = normalizeCustomerKey(trimmed);
+    if (key && customers[key]) return customers[key];
+
+    const lower = trimmed.toLowerCase();
+    const matches = Object.values(customers).filter(
+      (c) => String(c.name || "").trim().toLowerCase() === lower
+    );
+    return matches.length === 1 ? matches[0] : null;
+  }
+
+  /**
+   * Resolves customer info for billing/receipt without mutating DB unless requested:
+   * - If saved in DB with name -> { name, phone, hasName: true, hasPhone: true }
+   * - If saved in DB without name or unsaved valid number -> { name: "", phone, hasName: false, hasPhone: true }
+   * - If plain text name not in DB -> { name: trimmed, phone: "", hasName: true, hasPhone: false }
+   */
+  function peekCustomerForBill(rawVal = $("custPhone").value) {
+    const trimmed = String(rawVal || "").trim();
+    if (!trimmed) return { name: "", phone: "", hasName: false, hasPhone: false };
+
+    const saved = findCustomerByInput(trimmed);
+    if (saved) {
+      const savedName = String(saved.name || "").trim();
+      const savedPhone = String(saved.phone || "").trim();
+      return {
+        name: savedName,
+        phone: savedPhone,
+        hasName: Boolean(savedName),
+        hasPhone: Boolean(savedPhone)
+      };
+    }
+
+    const key = normalizeCustomerKey(trimmed);
+    if (isValidMobileKey(key)) {
+      return { name: "", phone: key, hasName: false, hasPhone: true };
+    }
+
+    return { name: trimmed.slice(0, 80), phone: "", hasName: true, hasPhone: false };
+  }
+
+  function formatBillCustomerSummaryText(info) {
+    if (!info) return "";
+    if (info.hasName && info.hasPhone) {
+      return `${tr("billCustomerLbl")}: ${info.name} | ${tr("billContactLbl")}: ${info.phone}`;
+    }
+    if (info.hasPhone) {
+      return `${tr("billContactLbl")}: ${info.phone}`;
+    }
+    if (info.hasName) {
+      return `${tr("billCustomerLbl")}: ${info.name}`;
+    }
+    return "";
+  }
+
+  function renderBillCustomerBanner() {
+    const box = $("billCustomerInfo");
+    if (!box) return;
+    const info = peekCustomerForBill($("custPhone").value);
+    if (!info.hasName && !info.hasPhone) {
+      box.classList.add("hidden");
+      box.innerHTML = "";
+      return;
+    }
+    const parts = [];
+    if (info.hasName) parts.push(`<span><strong>${esc(tr("billCustomerLbl"))}:</strong> ${esc(info.name)}</span>`);
+    if (info.hasPhone) parts.push(`<span><strong>${esc(tr("billContactLbl"))}:</strong> ${esc(info.phone)}</span>`);
+    box.innerHTML = parts.join(" &nbsp;•&nbsp; ");
+    box.classList.remove("hidden");
   }
 
   async function pickPhoneContact(targetMode = "bill") {
@@ -1029,6 +1125,9 @@
 
       upsertCustomer(key, contactName, false);
       if (targetMode === "db") {
+        $("editingCustKey").value = "";
+        $("btnCancelCustEdit").classList.add("hidden");
+        $("custEditStatus").textContent = "";
         $("dbCustPhone").value = key;
         if (contactName) $("dbCustName").value = contactName;
       } else {
@@ -1036,6 +1135,7 @@
         dismissedPromptPhone = "";
         hideCustomerDropdown();
         hideCustomerPrompt();
+        renderBillCustomerBanner();
       }
     } catch (err) {
       if (err && err.name !== "AbortError") {
@@ -1044,21 +1144,67 @@
     }
   }
 
+  function resetCustomerForm() {
+    $("editingCustKey").value = "";
+    $("dbCustPhone").value = "";
+    $("dbCustName").value = "";
+    $("custEditStatus").textContent = "";
+    $("btnCancelCustEdit").classList.add("hidden");
+  }
+
+  function startEditCustomer(key) {
+    const cust = customers[key];
+    if (!cust) return;
+    $("editingCustKey").value = cust.phone;
+    $("dbCustPhone").value = cust.phone;
+    $("dbCustName").value = cust.name || "";
+    $("custEditStatus").textContent = tr("custEditingMsg", cust.phone);
+    $("btnCancelCustEdit").classList.remove("hidden");
+    $("dbCustName").focus();
+  }
+
   function addCustomerManual() {
     const phone = $("dbCustPhone").value.trim();
     const name = $("dbCustName").value.trim();
-    if (!isValidMobileKey(normalizeCustomerKey(phone))) {
+    const editingKey = $("editingCustKey").value.trim();
+    const normKey = normalizeCustomerKey(phone);
+
+    if (!isValidMobileKey(normKey)) {
       return alert("Please enter a valid 10-digit mobile number.");
     }
-    upsertCustomer(phone, name, false);
-    $("dbCustPhone").value = "";
-    $("dbCustName").value = "";
+    if (normKey !== editingKey && customers[normKey] && !confirm(`Customer ${normKey} already exists. Merge/overwrite with "${name || customers[normKey].name || normKey}"?`)) {
+      return;
+    }
+
+    const prevName = editingKey && customers[editingKey] ? (customers[editingKey].name || "") : "";
+    if (editingKey && customers[editingKey]) {
+      const prev = customers[editingKey];
+      if (editingKey !== normKey && customers[normKey]) delete customers[editingKey];
+      else if (editingKey !== normKey) delete customers[editingKey];
+      customers[normKey] = {
+        phone: normKey,
+        name: name.slice(0, 80),
+        visits: Number(prev.visits || 0),
+        lastSeen: prev.lastSeen || new Date().toISOString().slice(0, 10)
+      };
+      saveCustomersToStorage();
+    } else {
+      upsertCustomer(normKey, name || prevName, false);
+    }
+
+    if ($("custPhone").value.trim() === editingKey || normalizeCustomerKey($("custPhone").value) === normKey) {
+      $("custPhone").value = normKey;
+      renderBillCustomerBanner();
+    }
+
+    resetCustomerForm();
     alert("Customer saved in database.");
   }
 
   function deleteCustomer(key) {
     if (!customers[key]) return;
     if (!confirm(`Delete customer ${key} from database?`)) return;
+    if ($("editingCustKey").value === key) resetCustomerForm();
     delete customers[key];
     saveCustomersToStorage();
     onCustomerInput();
@@ -1091,6 +1237,7 @@
     dismissedPromptPhone = "";
     hideCustomerDropdown();
     hideCustomerPrompt();
+    renderBillCustomerBanner();
   }
 
   function updateNewCustomerPrompt(rawVal) {
@@ -1106,11 +1253,12 @@
   function saveNewCustomerFromPrompt() {
     const key = normalizeCustomerKey($("custPhone").value);
     if (!isValidMobileKey(key)) return;
-    const custName = prompt(`Enter customer name for ${key} (optional):`, "") || "";
+    const custName = prompt(`Enter customer name for ${key} (optional, leave blank for number only):`, "") || "";
     upsertCustomer(key, custName, false);
     $("custPhone").value = key;
     dismissedPromptPhone = "";
     hideCustomerPrompt();
+    renderBillCustomerBanner();
   }
 
   function dismissCustomerPrompt() {
@@ -1133,25 +1281,60 @@
       dd.classList.add("hidden");
     }
     updateNewCustomerPrompt(q);
+    renderBillCustomerBanner();
   }
 
-  function handleCustomerOnBillingAction(rawPhone) {
-    const key = normalizeCustomerKey(rawPhone);
-    if (!isValidMobileKey(key)) return;
-    if (customers[key]) {
-      upsertCustomer(key, "", true);
-      hideCustomerPrompt();
-    } else if (key !== dismissedPromptPhone) {
-      const saveNow = confirm(`Save ${key} to DokanMate customer database for quick lookup next time?`);
-      if (saveNow) {
-        const custName = prompt(`Customer name for ${key} (optional):`, "") || "";
-        upsertCustomer(key, custName, true);
-        hideCustomerPrompt();
-      } else {
+  /**
+   * Resolves customer details for billing/receipt:
+   * - If saved in DB with name -> returns { name, phone }
+   * - If not saved -> optionally prompts for name; if supplied, uses & optionally saves name;
+   *   if no name supplied, returns number only ({ name: "", phone: key })
+   */
+  function resolveCustomerForBillingAction(rawPhone, { allowPrompt = true } = {}) {
+    const trimmed = String(rawPhone || "").trim();
+    if (!trimmed) return { name: "", phone: "" };
+
+    const saved = findCustomerByInput(trimmed);
+    if (saved) {
+      const updated = upsertCustomer(saved.phone, saved.name || "", true);
+      const latest = updated ? customers[saved.phone] : saved;
+      return {
+        name: String((latest && latest.name) || saved.name || "").trim(),
+        phone: String((latest && latest.phone) || saved.phone || "").trim()
+      };
+    }
+
+    const key = normalizeCustomerKey(trimmed);
+    if (!isValidMobileKey(key)) {
+      return { name: trimmed.slice(0, 80), phone: "" };
+    }
+
+    let enteredName = "";
+    if (allowPrompt && key !== dismissedPromptPhone) {
+      const ans = prompt(
+        `Number ${key} is not saved yet.\nEnter customer name for this bill (optional — leave blank for number only):`,
+        ""
+      );
+      if (ans === null) {
         dismissedPromptPhone = key;
-        hideCustomerPrompt();
+      } else {
+        enteredName = ans.trim().slice(0, 80);
+        const saveToDb = confirm(
+          enteredName
+            ? `Save "${enteredName}" (${key}) to customer database?`
+            : `Save number ${key} to customer database?`
+        );
+        if (saveToDb) {
+          upsertCustomer(key, enteredName, true);
+        } else {
+          dismissedPromptPhone = key;
+        }
       }
     }
+
+    hideCustomerPrompt();
+    renderBillCustomerBanner();
+    return { name: enteredName, phone: key };
   }
 
   function renderCustomerDbList() {
@@ -1168,7 +1351,10 @@
           <strong>${esc(c.phone)}</strong>${c.name ? ` • ${esc(c.name)}` : ""}<br/>
           <span style="color:var(--muted); font-size:0.8rem;">Bills: ${Number(c.visits || 0)}${c.lastSeen ? ` • Last: ${esc(c.lastSeen)}` : ""}</span>
         </div>
-        <button type="button" class="btn btn-danger btn-sm" data-act="del-cust">${esc(tr("del"))}</button>
+        <div class="qty-controls">
+          <button type="button" class="btn btn-secondary btn-sm" data-act="edit-cust">${esc(tr("edit"))}</button>
+          <button type="button" class="btn btn-danger btn-sm" data-act="del-cust">${esc(tr("del"))}</button>
+        </div>
       </div>
     `).join("");
   }
@@ -1185,6 +1371,7 @@
       switchTab("settings");
       return;
     }
+    resolveCustomerForBillingAction($("custPhone").value.trim(), { allowPrompt: true });
     const qrContainer = $("qrcode");
     qrContainer.innerHTML = "";
     new QRCode(qrContainer, { text: buildUpiUri(total), width: 200, height: 200 });
@@ -1227,11 +1414,13 @@
     return lines.length ? lines : [""];
   }
 
-  async function renderReceiptCanvas(includeQr) {
+  async function renderReceiptCanvas(includeQr, customerInfo = null) {
     const t = (k) => tr(k);
     const total = cartTotal();
     const canEmbedQr = Boolean(includeQr && UPI_RE.test(settings.upi || "") && total > 0);
     const qrCanvas = canEmbedQr ? await createQrCanvasElement(buildUpiUri(total), 230) : null;
+    const cust = customerInfo || peekCustomerForBill($("custPhone").value);
+    const custSummary = formatBillCustomerSummaryText(cust);
 
     const width = 640, pad = 36, contentW = width - pad * 2, scale = 2;
 
@@ -1250,7 +1439,8 @@
       };
     });
 
-    const headerH = 165, tableHdrH = 44, totalBlockH = 92;
+    const custBandH = custSummary ? 34 : 0;
+    const headerH = 165 + custBandH, tableHdrH = 44, totalBlockH = 92;
     const qrBlockH = qrCanvas ? 335 : 0, footerH = 74;
     const totalHeight = headerH + tableHdrH + itemBlockHeight + totalBlockH + qrBlockH + footerH;
 
@@ -1280,6 +1470,13 @@
     ctx.fillStyle = "#475569";
     ctx.font = "500 17px system-ui, -apple-system, sans-serif";
     ctx.fillText(nowStr, width / 2, 148);
+
+    if (custSummary) {
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "600 17px system-ui, -apple-system, sans-serif";
+      const custLines = wrapCanvasText(ctx, custSummary, contentW - 20);
+      ctx.fillText(custLines[0], width / 2, 174);
+    }
 
     let y = headerH;
     ctx.fillStyle = "#f1f5f9";
@@ -1400,9 +1597,13 @@
     return new Blob(parts, { type: "application/pdf" });
   }
 
-  function formatWhatsAppReceipt(includeQr) {
+  function formatWhatsAppReceipt(includeQr, customerInfo = null) {
     const now = new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
-    const lines = [`*${settings.name || "Local Shop"}*`, `Receipt • ${now}`, `----------------------------`];
+    const cust = customerInfo || peekCustomerForBill($("custPhone").value);
+    const lines = [`*${settings.name || "Local Shop"}*`, `Receipt • ${now}`];
+    if (cust.name) lines.push(`Customer: *${cust.name}*`);
+    if (cust.phone) lines.push(`Contact No.: ${cust.phone}`);
+    lines.push(`----------------------------`);
     cart.forEach((item, idx) => {
       lines.push(`${idx + 1}. ${item.name} (${fmtQty(item)} × ${money(unitRate(item))}${item.unit === "kg" ? "/kg" : ""}) = *${money(lineTotal(item))}*`);
     });
@@ -1437,10 +1638,10 @@
     const format = $("billReceiptFormat").value || "png";
     let includeQr = $("billIncludeQr").checked;
     const rawPhone = $("custPhone").value.trim();
-    const phone = normalizeIndianWhatsAppNumber(rawPhone);
+    const resolvedCust = resolveCustomerForBillingAction(rawPhone, { allowPrompt: true });
+    const contactRef = resolvedCust.phone || rawPhone;
+    const phone = normalizeIndianWhatsAppNumber(contactRef);
     const hintEl = $("shareHint");
-
-    handleCustomerOnBillingAction(rawPhone);
 
     if (includeQr && !UPI_RE.test(settings.upi || "")) {
       const sendWithoutQr = confirm(
@@ -1452,14 +1653,14 @@
     }
 
     if (format === "text") {
-      const { text } = formatWhatsAppReceipt(includeQr);
+      const { text } = formatWhatsAppReceipt(includeQr, resolvedCust);
       const encoded = encodeURIComponent(text);
       const waUrl = phone ? `https://wa.me/${phone}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
       window.open(waUrl, "_blank", "noopener,noreferrer");
       return;
     }
 
-    const { canvas, total } = await renderReceiptCanvas(includeQr);
+    const { canvas, total } = await renderReceiptCanvas(includeQr, resolvedCust);
     const stamp = new Date().toISOString().slice(0, 10);
     let blob, filename, mimeType;
     if (format === "pdf") {
@@ -1471,9 +1672,9 @@
     }
     const file = new File([blob], filename, { type: mimeType });
 
-    if (rawPhone && navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(rawPhone).catch(() => {});
-      hintEl.textContent = `Images/PDFs can't be sent to a number directly. Copied ${rawPhone} — pick WhatsApp in the share menu, then paste it in the search box to choose the customer.`;
+    if (contactRef && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(contactRef).catch(() => {});
+      hintEl.textContent = `Images/PDFs can't be sent to a number directly. Copied ${contactRef} — pick WhatsApp in the share menu, then paste it in the search box to choose the customer.`;
       hintEl.classList.remove("hidden");
     } else {
       hintEl.classList.add("hidden");
@@ -1497,7 +1698,7 @@
 
   function completeSale() {
     if (!cart.length) return alert("The bill is empty.");
-    handleCustomerOnBillingAction($("custPhone").value.trim());
+    resolveCustomerForBillingAction($("custPhone").value.trim(), { allowPrompt: true });
     const problems = [];
     cart.forEach((c) => {
       const it = inventory[c.id];
@@ -1828,11 +2029,14 @@
   $("btnSaveCustomerPrompt").addEventListener("click", saveNewCustomerFromPrompt);
   $("btnDismissCustomerPrompt").addEventListener("click", dismissCustomerPrompt);
   $("btnAddCustomer").addEventListener("click", addCustomerManual);
+  $("btnCancelCustEdit").addEventListener("click", resetCustomerForm);
   $("customerDbList").addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-act='del-cust']");
+    const btn = e.target.closest("[data-act]");
     if (!btn) return;
     const row = btn.closest("[data-cust]");
-    if (row) deleteCustomer(row.dataset.cust);
+    if (!row) return;
+    if (btn.dataset.act === "edit-cust") startEditCustomer(row.dataset.cust);
+    else if (btn.dataset.act === "del-cust") deleteCustomer(row.dataset.cust);
   });
   document.addEventListener("click", (e) => {
     const box = $("customerBox");
